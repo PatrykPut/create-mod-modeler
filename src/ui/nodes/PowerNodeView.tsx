@@ -6,14 +6,17 @@ import { formatStress } from '../format'
 import { ItemIcon } from '../ItemIcon'
 import { usePlanStore } from '../store'
 import { NodeHeader } from './NodeHeader'
+import { useSettingsOpen } from './selection'
 import { NumberField } from './NumberField'
 
 export type PowerFlowNode = Node<{ node: PowerNode }, 'power'>
 
 export function PowerNodeView({
   data: { node },
-  selected,
+  selected: isSelected,
 }: NodeProps<PowerFlowNode>) {
+  // settings stay folded while several nodes are selected
+  const selected = useSettingsOpen(isSelected)
   const analysis = useAnalysis().power[node.id]
   const settings = usePlanStore((s) => s.plan.settings)
   const updateNode = usePlanStore((s) => s.updatePowerNode)

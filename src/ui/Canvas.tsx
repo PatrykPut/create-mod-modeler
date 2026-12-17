@@ -14,7 +14,7 @@ import {
   type IsValidConnection,
   type NodeChange,
 } from '@xyflow/react'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { targetPortOf, type PlanEdge, type Position } from '../core/model/plan'
 import { isFluid } from '../core/units'
 import { AddDialog, type AddChoice, type AddRequest } from './AddDialog'
@@ -25,6 +25,7 @@ import { RecipeNodeView, type RecipeFlowNode } from './nodes/RecipeNodeView'
 import { SourceNodeView, type SourceFlowNode } from './nodes/SourceNodeView'
 import { PortActionContext, type PortAction } from './nodes/portAction'
 import { freeSpot, NODE_HEIGHT, NODE_WIDTH, STEP_GAP } from './placement'
+import { isSelectAll } from './shortcuts'
 import { StartPanel } from './StartPanel'
 import { usePlanStore } from './store'
 import { TransportEdge, type TransportFlowEdge } from './TransportEdge'
@@ -229,6 +230,24 @@ export function Canvas() {
       )
       return next.set(id, { selected: true })
     })
+
+  // Ctrl+A selects every node and edge, to move or delete them together
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (dialog || !isSelectAll(event)) return
+      event.preventDefault()
+      const { nodes, edges } = store().plan
+      setNodeState(
+        (state) =>
+          new Map(
+            nodes.map(({ id }) => [id, { ...state.get(id), selected: true }]),
+          ),
+      )
+      setSelectedEdges(new Set(edges.map((e) => e.id)))
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [dialog, store])
 
   const choose = (choice: AddChoice) => {
     if (!dialog) return

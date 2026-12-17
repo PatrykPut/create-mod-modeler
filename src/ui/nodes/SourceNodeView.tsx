@@ -12,6 +12,7 @@ import {
 } from '../format'
 import { usePlanStore } from '../store'
 import { NodeHeader } from './NodeHeader'
+import { useSettingsOpen } from './selection'
 import { NumberField } from './NumberField'
 import { PortRow } from './PortRow'
 
@@ -19,8 +20,10 @@ export type SourceFlowNode = Node<{ node: SourceNode }, 'source'>
 
 export function SourceNodeView({
   data: { node },
-  selected,
+  selected: isSelected,
 }: NodeProps<SourceFlowNode>) {
+  // settings stay folded while several nodes are selected
+  const selected = useSettingsOpen(isSelected)
   const analysis = useAnalysis().nodes[node.id]
   const settings = usePlanStore((s) => s.plan.settings)
   const updateNode = usePlanStore((s) => s.updateSourceNode)

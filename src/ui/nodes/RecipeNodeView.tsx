@@ -25,6 +25,7 @@ import {
 import { useCatalog, usePackStore } from '../packs'
 import { usePlanStore } from '../store'
 import { NodeHeader } from './NodeHeader'
+import { useSettingsOpen } from './selection'
 import { NumberField } from './NumberField'
 import { PortRow } from './PortRow'
 
@@ -32,8 +33,10 @@ export type RecipeFlowNode = Node<{ node: RecipeNode }, 'recipe'>
 
 export function RecipeNodeView({
   data: { node },
-  selected,
+  selected: isSelected,
 }: NodeProps<RecipeFlowNode>) {
+  // settings stay folded while several nodes are selected
+  const selected = useSettingsOpen(isSelected)
   const analysis = useAnalysis().nodes[node.id]
   const settings = usePlanStore((s) => s.plan.settings)
   const updateNode = usePlanStore((s) => s.updateRecipeNode)

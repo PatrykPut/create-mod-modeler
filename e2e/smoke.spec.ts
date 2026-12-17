@@ -107,6 +107,20 @@ test('imports a plan and solves it', async ({ page }) => {
   await expect(page.locator('.react-flow__node')).toHaveCount(5)
 })
 
+test('selects every node with Ctrl+A, but not inside a text field', async ({
+  page,
+}) => {
+  await openIronChain(page)
+  const selected = page.locator('.react-flow__node.selected')
+  await page.getByLabel('Plan name').press('ControlOrMeta+a')
+  await expect(selected).toHaveCount(0)
+  await page.locator('.react-flow__pane').click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await expect(selected).toHaveCount(5)
+  // settings stay folded while several nodes are selected
+  await expect(page.locator('.node-details')).toHaveCount(0)
+})
+
 test('changes the belt speed on an edge', async ({ page }) => {
   await openIronChain(page)
   await page.getByRole('button', { name: /needs 2 belts/ }).click()
