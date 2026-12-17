@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { RecipeOption } from '../core/catalog'
-import { MACHINES, recipeMachineName } from '../core/machines'
+import { recipeMachineBlock, recipeMachineName } from '../core/machines'
 import { matchRank, searchRecipes } from '../core/search'
 import { SOURCE_KINDS, SOURCES, sourceKind } from '../core/sources'
 import { isFluid } from '../core/units'
@@ -101,10 +101,12 @@ function ChoiceRow({
     )
   }
   const { recipe, machine } = choice.option
-  const names = new Set(recipe.outputs.map((o) => catalog.item(o.item).name))
+  // a sequenced assembly is named after its main result, not the failed ones
+  const named = recipe.assembly ? recipe.outputs.slice(0, 1) : recipe.outputs
+  const names = new Set(named.map((o) => catalog.item(o.item).name))
   return (
     <Row
-      icon={MACHINES[machine].block}
+      icon={recipeMachineBlock(machine, recipe)}
       title={[...names].join(', ')}
       sub={
         recipeMachineName(machine, recipe) +

@@ -214,13 +214,141 @@ describe('createRecipe', () => {
         results: [{ id: 'minecraft:sand' }],
       }),
     ).toBeUndefined()
-    expect(
-      n.createRecipe('create:sequenced_assembly/x', {
-        type: 'create:sequenced_assembly',
-        ingredient: { item: 'x:a' },
-        results: [{ id: 'x:out' }],
-      }),
-    ).toBeUndefined()
+  })
+})
+
+describe('sequenced assembly', () => {
+  const step = (type: string, ...extra: unknown[]) => ({
+    type: `create:${type}`,
+    ingredients: [{ item: 'create:incomplete' }, ...extra],
+    results: [{ id: 'create:incomplete' }],
+  })
+  const assembly = (raw: Record<string, unknown>) =>
+    setup().createRecipe('create:sequenced_assembly/x', {
+      type: 'create:sequenced_assembly',
+      ingredient: { item: 'create:powdered_obsidian' },
+      transitional_item: { id: 'create:incomplete' },
+      results: [{ id: 'create:sturdy_sheet' }],
+      sequence: [step('pressing')],
+      ...raw,
+    })
+
+  it('reads the steps and adds their inputs to the start item', () => {
+    // data/create/recipe/sequenced_assembly/sturdy_sheet.json
+    const recipe = assembly({
+      sequence: [
+        step('filling', {
+          type: 'neoforge:single',
+          amount: 500,
+          fluid: 'minecraft:lava',
+        }),
+        step('pressing'),
+        step('pressing'),
+      ],
+    })
+    expect(recipe).toEqual({
+      id: 'create:sequenced_assembly/x',
+      type: 'sequenced_assembly',
+      inputs: [
+        { item: 'create:powdered_obsidian', amount: 1 },
+        { item: 'fluid:minecraft:lava', amount: 500 },
+      ],
+      outputs: [{ item: 'create:sturdy_sheet', amount: 1, chance: 1 }],
+      assembly: {
+        transitional: 'create:incomplete',
+        loops: 1,
+        steps: [
+          {
+            type: 'filling',
+            inputs: [{ item: 'fluid:minecraft:lava', amount: 500 }],
+          },
+          { type: 'pressing', inputs: [] },
+          { type: 'pressing', inputs: [] },
+        ],
+      },
+    })
+  })
+
+  it('uses the step inputs once per loop and turns result weights into chances', () => {
+    // data/create/recipe/sequenced_assembly/precision_mechanism.json
+    const recipe = assembly({
+      loops: 5,
+      sequence: [
+        step('deploying', { item: 'create:cogwheel' }),
+        step('deploying', { item: 'create:large_cogwheel' }),
+      ],
+      results: [
+        { id: 'create:precision_mechanism', chance: 120 },
+        { id: 'create:golden_sheet', chance: 8 },
+        { id: 'minecraft:clock' },
+        { id: 'minecraft:gold_nugget', count: 2, chance: 3 },
+      ],
+    })
+    expect(recipe?.inputs).toEqual([
+      { item: 'create:powdered_obsidian', amount: 1 },
+      { item: 'create:cogwheel', amount: 5 },
+      { item: 'create:large_cogwheel', amount: 5 },
+    ])
+    expect(recipe?.outputs).toEqual([
+      { item: 'create:precision_mechanism', amount: 1, chance: 120 / 132 },
+      { item: 'create:golden_sheet', amount: 1, chance: 8 / 132 },
+      { item: 'minecraft:clock', amount: 1, chance: 1 / 132 },
+      { item: 'minecraft:gold_nugget', amount: 2, chance: 3 / 132 },
+    ])
+    expect(recipe?.assembly?.loops).toBe(5)
+  })
+
+  it('merges the same alternatives of several steps into one input', () => {
+    // data/create/recipe/sequenced_assembly/track.json
+    const nugget = [{ item: 'minecraft:iron_nugget' }, { tag: 'c:ingots/zinc' }]
+    const normalizer = setup()
+    const recipe = normalizer.createRecipe('create:sequenced_assembly/track', {
+      type: 'create:sequenced_assembly',
+      ingredient: { item: 'create:sleeper' },
+      transitional_item: { id: 'create:incomplete' },
+      results: [{ id: 'create:track' }],
+      sequence: [step('deploying', nugget), step('deploying', nugget)],
+    })
+    const tag = '#create:sequenced_assembly/track/step_1/input'
+    expect(recipe?.inputs).toEqual([
+      { item: 'create:sleeper', amount: 1 },
+      { item: tag, amount: 2 },
+    ])
+    expect(recipe?.assembly?.steps.map((s) => s.inputs)).toEqual([
+      [{ item: tag, amount: 1 }],
+      [{ item: tag, amount: 1 }],
+    ])
+    expect(normalizer.tags.get(tag)).toEqual([
+      'minecraft:iron_nugget',
+      'create:zinc_ingot',
+    ])
+    expect([...normalizer.syntheticTags]).toEqual([tag])
+  })
+
+  it('keeps a held item that is not used up as the step tool', () => {
+    const recipe = assembly({
+      sequence: [
+        {
+          ...step('deploying', { item: 'minecraft:shears' }),
+          keep_held_item: true,
+        },
+        { ...step('cutting'), processing_time: 50 },
+      ],
+    })
+    expect(recipe?.inputs).toEqual([
+      { item: 'create:powdered_obsidian', amount: 1 },
+    ])
+    expect(recipe?.assembly?.steps).toEqual([
+      { type: 'deploying', inputs: [], tool: 'minecraft:shears' },
+      { type: 'cutting', inputs: [], processingTime: 50 },
+    ])
+  })
+
+  it('skips steps no machine of ours runs and broken sequences', () => {
+    expect(assembly({ sequence: [step('mixing')] })).toBeUndefined()
+    expect(assembly({ sequence: [] })).toBeUndefined()
+    expect(assembly({ loops: 0 })).toBeUndefined()
+    expect(assembly({ transitional_item: undefined })).toBeUndefined()
   })
 })
 

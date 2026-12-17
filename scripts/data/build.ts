@@ -19,6 +19,7 @@ import {
   bucketRecipes,
   createNormalizer,
   type Normalizer,
+  recipeResources,
 } from '../../src/core/gamedata/normalize.ts'
 import { iconTexture } from '../../src/core/gamedata/models.ts'
 import {
@@ -192,7 +193,7 @@ function collectRecipes(normalizer: Normalizer, lang: Lang): Recipe[] {
     }
     const recipe = normalizer.createRecipe(`create:${name}`, raw)
     if (recipe) recipes.push(recipe)
-    else if (/^create:(?!sequenced_assembly)/.test(String(raw.type))) skipped++
+    else if (String(raw.type).startsWith('create:')) skipped++
   }
 
   const vanillaDir = join(sources.vanillaData.dir, 'data/minecraft/recipe')
@@ -277,10 +278,8 @@ function collectItems(
   lang: Lang,
 ): Record<string, ItemInfo> {
   const ids = new Set<string>()
-  for (const recipe of recipes) {
-    for (const { item } of [...recipe.inputs, ...recipe.outputs]) ids.add(item)
-    if (recipe.tool) ids.add(recipe.tool)
-  }
+  for (const recipe of recipes)
+    for (const id of recipeResources(recipe)) ids.add(id)
   for (const id of [...ids])
     for (const member of normalizer.tags.get(id) ?? []) ids.add(member)
   // named like any item; renderIcons draws their icons

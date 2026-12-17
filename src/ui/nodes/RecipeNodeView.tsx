@@ -1,8 +1,16 @@
 import type { Node, NodeProps } from '@xyflow/react'
+import { Fragment } from 'react'
 import { burnerFuels, FUELS } from '../../core/fuels'
-import { MACHINES, recipeMachineName } from '../../core/machines'
+import type { Assembly } from '../../data/types'
+import {
+  assemblyMachines,
+  MACHINES,
+  recipeMachineBlock,
+  recipeMachineName,
+} from '../../core/machines'
 import { DEFAULT_STACK_SIZE } from '../../core/derive'
 import { snapshotPack } from '../../core/model/addons'
+import type { MachineId } from '../../core/machines'
 import { MAX_STACK_SIZE, type RecipeNode } from '../../core/model/plan'
 import { fuelOf } from '../../core/model/ports'
 import { fromPerMinute, toPerMinute } from '../../core/units'
@@ -77,7 +85,7 @@ export function RecipeNodeView({
   return (
     <div className="node node-recipe">
       <NodeHeader
-        block={machine.block}
+        block={recipeMachineBlock(node.machineId, recipe)}
         name={recipeMachineName(node.machineId, recipe)}
         note={machine.note}
         sub={analysis.stress > 0 && formatStress(analysis.stress)}
@@ -121,6 +129,14 @@ export function RecipeNodeView({
           ))}
         </div>
       </div>
+
+      {recipe.assembly && (
+        <AssemblySteps
+          assembly={recipe.assembly}
+          machines={assemblyMachines(recipe)}
+          lines={count}
+        />
+      )}
 
       {(catalyst || recipe.heat || (!selected && overrides.length > 0)) && (
         <div className="node-chips">
@@ -268,6 +284,57 @@ export function RecipeNodeView({
           )}
         </div>
       )}
+    </div>
+  )
+}
+
+/** The machines of one assembly line in order, with what each one adds to the item. */
+function AssemblySteps({
+  assembly,
+  machines,
+  lines,
+}: {
+  assembly: Assembly
+  machines: MachineId[]
+  lines: number
+}) {
+  const catalog = useCatalog()
+  const { loops, transitional, steps } = assembly
+  return (
+    <div className="node-chips node-steps" aria-label="Assembly steps">
+      {steps.map((step, i) => {
+        const name = MACHINES[machines[i]].name
+        const adds = step.inputs
+          .map((input) => catalog.item(input.item).name)
+          .concat(step.tool ? [`holding ${catalog.item(step.tool).name}`] : [])
+        return (
+          <Fragment key={i}>
+            {i > 0 && <span className="result-arrow" aria-label="then" />}
+            <span
+              className="chip"
+              data-tip={`Step ${i + 1}: ${name}${adds.length ? ` (${adds.join(', ')})` : ''}${lines > 1 ? `, one in each of the ${lines} lines` : ''}`}
+            >
+              <ItemIcon
+                item={MACHINES[machines[i]].block}
+                size={22}
+                tip={null}
+              />
+              {[...step.inputs.map((input) => input.item), step.tool]
+                .filter((item) => item !== undefined)
+                .map((item) => (
+                  <ItemIcon key={item} item={item} size={22} tip={null} />
+                ))}
+            </span>
+          </Fragment>
+        )
+      })}
+      <span
+        className="chip"
+        data-tip={`The item travels as ${catalog.item(transitional).name} and passes the line ${loops === 1 ? 'once' : `${loops} times`}`}
+      >
+        <ItemIcon item={transitional} size={22} tip={null} />
+        {loops === 1 ? 'once' : `${loops}×`}
+      </span>
     </div>
   )
 }

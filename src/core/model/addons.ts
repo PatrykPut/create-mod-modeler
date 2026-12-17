@@ -2,6 +2,7 @@
 // (DESIGN §6). A loaded pack always wins; the saved copy only fills in what the catalog lacks.
 import type { GameData, ItemInfo, Recipe, ResourceId } from '../../data/types'
 import type { Catalog } from '../catalog'
+import { recipeResources } from '../gamedata/normalize'
 import { MACHINES_BY_TYPE } from '../machines'
 import type { AddonRecipes, Plan } from './plan'
 
@@ -49,10 +50,7 @@ function add(
   out.recipes.push(recipe)
   out.recipePack[recipe.id] = packId
   if (pack) out.packs[packId] = pack
-  const ids = new Set(
-    [...recipe.inputs, ...recipe.outputs].map(({ item }) => item),
-  )
-  if (recipe.tool) ids.add(recipe.tool)
+  const ids = new Set(recipeResources(recipe))
   for (const id of [...ids]) {
     const members = lookup.tag(id)
     if (!members || base.tags[id]) continue
@@ -185,9 +183,26 @@ const isAmount = (value: unknown) =>
   typeof value.item === 'string' &&
   typeof value.amount === 'number'
 
+const ASSEMBLY_STEPS = new Set(['deploying', 'pressing', 'filling', 'cutting'])
+const isAssembly = (value: unknown) =>
+  isObject(value) &&
+  typeof value.transitional === 'string' &&
+  Number.isInteger(value.loops) &&
+  Number(value.loops) >= 1 &&
+  Array.isArray(value.steps) &&
+  value.steps.length > 0 &&
+  value.steps.every(
+    (step) =>
+      isObject(step) &&
+      ASSEMBLY_STEPS.has(String(step.type)) &&
+      Array.isArray(step.inputs) &&
+      step.inputs.every(isAmount) &&
+      (step.tool === undefined || typeof step.tool === 'string'),
+  )
+
 function isRecipe(value: unknown): value is Recipe {
   if (!isObject(value) || typeof value.id !== 'string') return false
-  const { type, inputs, outputs, heat, tool, fan } = value
+  const { type, inputs, outputs, heat, tool, fan, assembly } = value
   return (
     typeof type === 'string' &&
     Object.hasOwn(MACHINES_BY_TYPE, type) &&
@@ -197,7 +212,10 @@ function isRecipe(value: unknown): value is Recipe {
     outputs.every((o) => isAmount(o) && typeof o.chance === 'number') &&
     (heat === undefined || heat === 'heated' || heat === 'superheated') &&
     (tool === undefined || typeof tool === 'string') &&
-    (fan === undefined || (isObject(fan) && typeof fan.mode === 'string'))
+    (fan === undefined || (isObject(fan) && typeof fan.mode === 'string')) &&
+    (type === 'sequenced_assembly'
+      ? isAssembly(assembly)
+      : assembly === undefined)
   )
 }
 

@@ -184,6 +184,21 @@ describe('readAddons', () => {
     expect(readAddons(JSON.parse(JSON.stringify(snapshot)))).toEqual(snapshot)
   })
 
+  it('reads a saved sequenced assembly with its steps', () => {
+    const gear = {
+      ...plate,
+      id: 'addon:sequenced_assembly/gear',
+      type: 'sequenced_assembly',
+      assembly: {
+        transitional: 'addon:incomplete_gear',
+        loops: 2,
+        steps: [{ type: 'pressing', inputs: [] }],
+      },
+    }
+    const value = { ...snapshot, recipes: [...snapshot.recipes, gear] }
+    expect(readAddons(value)?.recipes).toContainEqual(gear)
+  })
+
   it('drops broken recipes, icons that are no PNG data and empty sections', () => {
     const value = {
       ...snapshot,
@@ -192,6 +207,17 @@ describe('readAddons', () => {
         { ...plate, id: 'unknown', type: 'rolling' },
         { ...plate, id: 'no-outputs', outputs: 'x' },
         { ...plate, id: 'heat', heat: 'lukewarm' },
+        { ...plate, id: 'no-steps', type: 'sequenced_assembly' },
+        {
+          ...plate,
+          id: 'bad-step',
+          type: 'sequenced_assembly',
+          assembly: {
+            transitional: 'addon:x',
+            loops: 1,
+            steps: [{ type: 'mixing', inputs: [] }],
+          },
+        },
       ],
       icons: { 'addon:plate': 'https://example.com/x.png' },
     }

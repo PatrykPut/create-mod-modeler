@@ -8,6 +8,7 @@ import {
   PUMP,
   type BuiltMachineId,
   type MachineConditions,
+  unitStressImpact,
 } from './machines'
 import type { Plan, PowerNode, RecipeNode, SourceNode } from './model/plan'
 import { analyzePower, type PowerAnalysis } from './power'
@@ -180,10 +181,10 @@ export function analyze(plan: Plan, catalog: Catalog): PlanAnalysis {
     const recipe = catalog.recipe(node.recipeId)
     const conditions = conditionsOf(node, plan)
     const machines = recipeMachines(node, result, plan, catalog)
-    const blocks =
-      recipe && machine.blocksPerUnit ? machine.blocksPerUnit(recipe) : 1
     const stress =
-      machines.count * blocks * machine.stressImpact * Math.abs(conditions.rpm)
+      machines.count *
+      (recipe ? unitStressImpact(node.machineId, recipe) : 0) *
+      Math.abs(conditions.rpm)
     const analysis: NodeAnalysis = {
       solved: result,
       machines,
@@ -194,7 +195,11 @@ export function analyze(plan: Plan, catalog: Catalog): PlanAnalysis {
     if (machine.minRpm && Math.abs(conditions.rpm) < machine.minRpm)
       analysis.warning = `${machine.name} needs at least ${machine.minRpm} RPM.`
     nodes[node.id] = analysis
-    build(node.machineId, machines.count, stress)
+    const parts = recipe && machine.parts?.(recipe)
+    if (parts) {
+      build(node.machineId, 0, stress)
+      for (const part of parts) build(part, machines.count, 0)
+    } else build(node.machineId, machines.count, stress)
     if (analysis.burners) build(BLAZE_BURNER.id, analysis.burners, 0)
   }
 

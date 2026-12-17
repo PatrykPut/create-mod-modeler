@@ -471,3 +471,41 @@ describe('power', () => {
     expect(auto.power.p0).toMatchObject({ count: 1, boiler: { level: 1 } })
   })
 })
+
+describe('sequenced assembly', () => {
+  const plan: Plan = {
+    ...emptyPlan(),
+    nodes: [
+      {
+        id: 'precision',
+        kind: 'recipe',
+        recipeId: 'create:sequenced_assembly/precision_mechanism',
+        machineId: 'sequenced_assembly',
+        target: { item: 'create:precision_mechanism', perMinute: 40 },
+        position: at,
+      },
+    ],
+  }
+  const { nodes, summary } = analyze(plan, catalog)
+  const rates = (ports: { item: string; perMinute: number }[]) =>
+    Object.fromEntries(ports.map((p) => [p.item, p.perMinute]))
+
+  it('needs more runs, and so more inputs, for the share of failed results', () => {
+    // 120 of 150 weight is a precision mechanism: 40/min takes 50 runs
+    expect(nodes.precision.solved.runsPerMinute).toBeCloseTo(50)
+    const inputs = rates(nodes.precision.solved.inputs)
+    expect(inputs['create:golden_sheet']).toBeCloseTo(50)
+    expect(inputs['create:cogwheel']).toBeCloseTo(250)
+    const outputs = rates(nodes.precision.solved.outputs)
+    expect(outputs['create:precision_mechanism']).toBeCloseTo(40)
+    expect(outputs['create:golden_sheet']).toBeCloseTo((50 * 8) / 150)
+  })
+
+  it('counts lines of three deployers, each item passing 5 times', () => {
+    // deployer at 256 RPM: 6 ticks → 200/min, 5 loops → 40 runs/min per line
+    expect(nodes.precision.machines).toMatchObject({ exact: 1.25, count: 2 })
+    expect(nodes.precision.stress).toBe(2 * 3 * 4 * 256)
+    expect(summary.machines).toEqual([{ machine: 'deployer', count: 6 }])
+    expect(summary.stress).toBe(2 * 3 * 4 * 256)
+  })
+})

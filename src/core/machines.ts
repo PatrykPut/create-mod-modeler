@@ -1,4 +1,4 @@
-import type { Recipe, RecipeType } from '../data/types'
+import type { AssemblyStepType, Recipe, RecipeType } from '../data/types'
 import type { MachineBlock } from './blocks'
 import { crafterCycleTicks } from './formulas/crafter'
 import { crushingCycleTicks } from './formulas/crushing'
@@ -31,6 +31,7 @@ export type MachineId =
   | 'furnace'
   | 'blast_furnace'
   | 'smoker'
+  | 'sequenced_assembly'
 
 export interface MachineConditions {
   rpm: number
@@ -47,8 +48,10 @@ export interface MachineDef {
   block: MachineBlock
   /** SU per RPM for one block (a crushing unit counts as one block of 2 × 8). Source: AllBlocks.java. */
   stressImpact: number
-  /** Blocks in one machine unit, e.g. one crafter per grid cell. Defaults to 1. */
-  blocksPerUnit?: (recipe: Recipe) => number
+  /** SU per RPM of one machine unit, e.g. one crafter per grid cell. Defaults to stressImpact. */
+  unitStressImpact?: (recipe: Recipe) => number
+  /** Machines one unit is built from, listed instead of the unit itself. */
+  parts?: (recipe: Recipe) => MachineId[]
   usesRpm: boolean
   usesStackSize: boolean
   usesParallelStacks: boolean
@@ -267,7 +270,7 @@ export const MACHINES: Record<MachineId, MachineDef> = {
     name: 'Mechanical Crafter',
     block: 'create:mechanical_crafter',
     stressImpact: 2,
-    blocksPerUnit: (recipe) => recipe.gridSize ?? 1,
+    unitStressImpact: (recipe) => 2 * (recipe.gridSize ?? 1),
     usesRpm: true,
     usesStackSize: false,
     usesParallelStacks: false,
@@ -283,7 +286,58 @@ export const MACHINES: Record<MachineId, MachineDef> = {
     2,
   ),
   smoker: furnace('smoker', 'Smoker', FAST_COOKING_TIME, 2),
+  // Source: content/processing/sequenced/SequencedAssemblyRecipe (advance: one step per pass,
+  // `loops` passes of the whole sequence)
+  sequenced_assembly: {
+    id: 'sequenced_assembly',
+    name: 'Sequenced Assembly',
+    block: 'create:deployer',
+    stressImpact: 0,
+    unitStressImpact: (recipe) =>
+      assemblyMachines(recipe).reduce(
+        (sum, id) => sum + MACHINES[id].stressImpact,
+        0,
+      ),
+    parts: (recipe) => assemblyMachines(recipe),
+    usesRpm: true,
+    usesStackSize: false,
+    usesParallelStacks: false,
+    note: 'One unit is a belt line with one machine per step, in order; the item passes it once per loop. The slowest step sets the pace; belt travel and bringing the item back for the next loop are not counted.',
+    runsPerMinute: (recipe, conditions) => {
+      const { steps, loops } = recipe.assembly ?? { steps: [], loops: 1 }
+      if (steps.length === 0) return 0
+      const paces = steps.map((step) =>
+        MACHINES[STEP_MACHINES[step.type]].runsPerMinute(
+          {
+            id: recipe.id,
+            type: step.type,
+            inputs: step.inputs,
+            outputs: [],
+            processingTime: step.processingTime,
+          },
+          conditions,
+        ),
+      )
+      return Math.min(...paces) / loops
+    },
+  },
 }
+
+/** Machine running each kind of sequenced assembly step on a belt. */
+const STEP_MACHINES: Record<AssemblyStepType, MachineId> = {
+  deploying: 'deployer',
+  pressing: 'mechanical_press',
+  filling: 'spout',
+  cutting: 'mechanical_saw',
+}
+
+/** Machines of a sequenced assembly line, one per step in order. */
+export const assemblyMachines = (recipe: Recipe): MachineId[] =>
+  recipe.assembly?.steps.map((step) => STEP_MACHINES[step.type]) ?? []
+
+/** SU per RPM of one unit of a machine running a recipe. */
+export const unitStressImpact = (id: MachineId, recipe: Recipe): number =>
+  MACHINES[id].unitStressImpact?.(recipe) ?? MACHINES[id].stressImpact
 
 export const MACHINES_BY_TYPE: Record<RecipeType, MachineId[]> = {
   crushing: ['crushing_wheels'],
@@ -304,6 +358,7 @@ export const MACHINES_BY_TYPE: Record<RecipeType, MachineId[]> = {
   blasting: ['blast_furnace', 'fan_blasting'],
   smoking: ['fan_smoking', 'smoker'],
   fan_processing: ['fan_addon'],
+  sequenced_assembly: ['sequenced_assembly'],
 }
 
 /** Name of a machine running a recipe; the addon fan is named after the recipe's mode. */
@@ -311,6 +366,12 @@ export const recipeMachineName = (id: MachineId, recipe: Recipe): string =>
   id === 'fan_addon' && recipe.fan
     ? `Encased Fan (${recipe.fan.mode})`
     : MACHINES[id].name
+
+/** Block shown for a machine running a recipe; an assembly line shows its first machine. */
+export const recipeMachineBlock = (
+  id: MachineId,
+  recipe: Recipe,
+): MachineBlock => MACHINES[assemblyMachines(recipe)[0] ?? id].block
 
 /**
  * Blocks a fluid generator makes that a drill can mine with CobbleGenOptimisation,

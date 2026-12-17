@@ -20,6 +20,29 @@ export type RecipeType =
   | 'smoking'
   /** An addon's own fan processing type, e.g. Dragons Plus "ending"; see `Recipe.fan`. */
   | 'fan_processing'
+  /** Several machines on a belt work one item in turn; see `Recipe.assembly`. */
+  | 'sequenced_assembly'
+
+/** Recipe types a sequenced assembly step can be (IAssemblyRecipe implementations). */
+export type AssemblyStepType = 'deploying' | 'pressing' | 'filling' | 'cutting'
+
+export interface AssemblyStep {
+  type: AssemblyStepType
+  /** Used up per pass, besides the item being assembled. */
+  inputs: Ingredient[]
+  /** Deploying: held item that is not used up. */
+  tool?: ResourceId
+  /** Ticks, as given in the step's JSON (cutting). */
+  processingTime?: number
+}
+
+export interface Assembly {
+  /** The unfinished item that travels between the steps. */
+  transitional: ResourceId
+  /** How often the item passes the whole sequence. */
+  loops: number
+  steps: AssemblyStep[]
+}
 
 export type HeatRequirement = 'heated' | 'superheated'
 
@@ -46,7 +69,7 @@ export interface Ingredient {
 export interface Result {
   item: ResourceId
   amount: number
-  /** 1 for guaranteed outputs. */
+  /** 1 for guaranteed outputs. Sequenced assembly: share of its result weight. */
   chance: number
 }
 
@@ -67,6 +90,8 @@ export interface Recipe {
   derivedFrom?: string
   /** Addon fan processing: the mode and what has to sit in the air current. */
   fan?: FanProcessing
+  /** Sequenced assembly: its steps. `inputs` already holds the steps' inputs × loops. */
+  assembly?: Assembly
 }
 
 export interface FanProcessing {

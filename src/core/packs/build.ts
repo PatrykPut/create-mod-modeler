@@ -7,6 +7,7 @@ import {
   bucketRecipes,
   createNormalizer,
   isCreateType,
+  recipeResources,
 } from '../gamedata/normalize.ts'
 import { runtimeRecipes } from '../gamedata/runtime.ts'
 import { TagIndex, type TagEntries } from '../gamedata/tags.ts'
@@ -183,10 +184,8 @@ function collectItems(
   }
 
   const ids = new Set<ResourceId>()
-  for (const recipe of recipes) {
-    for (const { item } of [...recipe.inputs, ...recipe.outputs]) ids.add(item)
-    if (recipe.tool) ids.add(recipe.tool)
-  }
+  for (const recipe of recipes)
+    for (const id of recipeResources(recipe)) ids.add(id)
   for (const id of [...ids])
     for (const member of normalizer.tags.get(id) ?? []) ids.add(member)
 

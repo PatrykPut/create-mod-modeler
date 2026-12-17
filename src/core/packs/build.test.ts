@@ -150,6 +150,23 @@ const second = archive({
       ingredients: [{ item: 'secondmod:rock' }],
       results: [{ id: 'minecraft:gravel' }],
     },
+    'secondmod:sequenced_assembly/gear': {
+      type: 'create:sequenced_assembly',
+      ingredient: { item: 'secondmod:rock' },
+      transitional_item: { id: 'secondmod:incomplete_gear' },
+      results: [{ id: 'secondmod:gear' }],
+      loops: 2,
+      sequence: [
+        {
+          type: 'create:deploying',
+          ingredients: [
+            { item: 'secondmod:incomplete_gear' },
+            { item: 'minecraft:iron_ingot' },
+          ],
+          results: [{ id: 'secondmod:incomplete_gear' }],
+        },
+      ],
+    },
   },
 })
 
@@ -193,6 +210,18 @@ describe('buildPacks', () => {
     })
   })
 
+  it('reads sequenced assembly and names its unfinished item', () => {
+    expect(recipe('secondmod:sequenced_assembly/gear')).toMatchObject({
+      type: 'sequenced_assembly',
+      inputs: [
+        { item: 'secondmod:rock', amount: 1 },
+        { item: 'minecraft:iron_ingot', amount: 2 },
+      ],
+      assembly: { transitional: 'secondmod:incomplete_gear', loops: 2 },
+    })
+    expect(built.data.items['secondmod:incomplete_gear']).toBeDefined()
+  })
+
   it('keeps recipes whose conditions hold for the loaded packs', () => {
     expect(recipe('createaddition:compat/second_pack')).toBeDefined()
     expect(recipe('createaddition:compat/other')).toBeUndefined()
@@ -216,10 +245,10 @@ describe('buildPacks', () => {
         skipped: {
           'condition not met': 1,
           'unknown type createaddition:rolling': 1,
-          'unknown type create:sequenced_assembly': 1,
+          'unsupported ingredients': 1,
         },
       },
-      { id: 'second', recipes: 1, skipped: {} },
+      { id: 'second', recipes: 2, skipped: {} },
     ])
   })
 

@@ -122,6 +122,7 @@ Left for later: fan-driven chutes, funnel extraction rates, separate kinetic net
 - [x] Sources limited to generators, tree farms, crop farms and pumps; limestone and scoria generators with drills; invalid sources removed on load (store version 3) and on import with a notice
 - [x] Machine icons: isometric renders of the machine blocks in node headers, the add dialog and the summary's machine list
 - [x] Plan-wide default stack size in the settings (`settings.stackSize`, optional; nodes override it)
+- [x] Sequenced assembly (sturdy sheet, precision mechanism, track, addon packs): one node per line with the steps as chips, failed results as byproducts (recipe type and machine `sequenced_assembly`, `Recipe.assembly`)
 - [x] Search metadata: title and description, canonical, Open Graph/Twitter card, `WebApplication` JSON-LD in `index.html`; `public/sitemap.xml`; `public/og-image.png` is rewritten by `npm run screenshots`
 - [x] Blueprint redesign: node settings on selection, edges drawn as belts/chutes/pipes, start screen with example plans, ranked recipe search, next step by clicking an item (DESIGN §3)
 - Left for later: phone layout; harvesters, saws and farm sizes per farm source; isometric icons for all block items

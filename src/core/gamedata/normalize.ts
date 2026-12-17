@@ -1,5 +1,7 @@
 // Pure conversion from raw recipe JSON (Create 6.0.10 / MC 1.21.1 format) to our data model.
 import type {
+  AssemblyStep,
+  AssemblyStepType,
   FanProcessing,
   HeatRequirement,
   Ingredient,
@@ -27,9 +29,32 @@ const CREATE_TYPES: ReadonlySet<string> = new Set<RecipeType>([
   'mechanical_crafting',
 ])
 
+/** Recipe types Create allows as sequenced assembly steps: the IAssemblyRecipe implementations
+ * (PressingRecipe, DeployerApplicationRecipe, FillingRecipe, CuttingRecipe). */
+const ASSEMBLY_STEP_TYPES: ReadonlySet<string> = new Set<AssemblyStepType>([
+  'deploying',
+  'pressing',
+  'filling',
+  'cutting',
+])
+
 /** Whether `type` (e.g. "create:milling") is a Create recipe type we model. */
 export const isCreateType = (type: string) =>
-  type.startsWith('create:') && CREATE_TYPES.has(type.slice(7))
+  type === 'create:sequenced_assembly' ||
+  (type.startsWith('create:') && CREATE_TYPES.has(type.slice(7)))
+
+/** Items and tags a recipe refers to, including the ones only its machines hold. */
+export function recipeResources(recipe: Recipe): ResourceId[] {
+  const ids = new Set(
+    [...recipe.inputs, ...recipe.outputs].map(({ item }) => item),
+  )
+  if (recipe.tool) ids.add(recipe.tool)
+  if (recipe.assembly) {
+    ids.add(recipe.assembly.transitional)
+    for (const step of recipe.assembly.steps) if (step.tool) ids.add(step.tool)
+  }
+  return [...ids]
+}
 
 const COOKING_TYPES: ReadonlySet<string> = new Set<RecipeType>([
   'smelting',
@@ -174,8 +199,102 @@ export function createNormalizer(tagIndex: TagIndex) {
 
   function createRecipe(id: string, raw: Json): Recipe | undefined {
     const type = String(raw.type ?? '').replace(/^create:/, '')
+    if (type === 'sequenced_assembly') return sequencedRecipe(id, raw)
     if (!CREATE_TYPES.has(type)) return undefined
     return processingRecipe(id, raw, type as RecipeType)
+  }
+
+  /** Reuses the first synthetic tag of the recipe with the same members, so that the same
+   * alternatives in several steps make one input. */
+  function sameAlternatives() {
+    const byMembers = new Map<string, ResourceId>()
+    return (ingredient: Ingredient): Ingredient => {
+      if (!syntheticTags.has(ingredient.item)) return ingredient
+      const key = JSON.stringify(tags.get(ingredient.item))
+      const first = byMembers.get(key)
+      if (!first) {
+        byMembers.set(key, ingredient.item)
+        return ingredient
+      }
+      tags.delete(ingredient.item)
+      syntheticTags.delete(ingredient.item)
+      return { ...ingredient, item: first }
+    }
+  }
+
+  /**
+   * One item worked through every step `loops` times, then rolled from the weighted results.
+   * Source: content/processing/sequenced/SequencedAssemblyRecipe (advance, rollResult,
+   * getOutputChance), SequencedAssemblyRecipeSerializer (loops default 1), SequencedRecipe
+   * (a step's first ingredient is the transitional item).
+   */
+  function sequencedRecipe(id: string, raw: Json): Recipe | undefined {
+    if (raw['neoforge:conditions'] !== undefined) return undefined
+    const loops = raw.loops ?? 1
+    if (typeof loops !== 'number' || !Number.isInteger(loops) || loops < 1)
+      return undefined
+    const input = readIngredient(raw.ingredient, `${id}/input`)
+    const transitional = readResult(raw.transitional_item)
+    if (
+      !input ||
+      !transitional ||
+      !Array.isArray(raw.sequence) ||
+      raw.sequence.length === 0 ||
+      !Array.isArray(raw.results)
+    )
+      return undefined
+
+    const same = sameAlternatives()
+    const steps: AssemblyStep[] = []
+    for (const [i, rawStep] of raw.sequence.entries()) {
+      if (!isObject(rawStep) || !Array.isArray(rawStep.ingredients))
+        return undefined
+      const type = String(rawStep.type ?? '').replace(/^create:/, '')
+      if (!ASSEMBLY_STEP_TYPES.has(type)) return undefined
+      const read = readIngredients(
+        rawStep.ingredients.slice(1),
+        `${id}/step_${i + 1}`,
+      )
+      if (!read) return undefined
+      let inputs = read.map(same)
+      const step: AssemblyStep = { type: type as AssemblyStepType, inputs }
+      // DeployerApplicationRecipe: keep_held_item leaves the held item in the deployer
+      if (
+        type === 'deploying' &&
+        rawStep.keep_held_item === true &&
+        inputs[0]
+      ) {
+        step.tool = inputs[0].item
+        inputs = inputs.slice(1)
+        step.inputs = inputs
+      }
+      if (typeof rawStep.processing_time === 'number')
+        step.processingTime = rawStep.processing_time
+      steps.push(step)
+    }
+
+    const results = raw.results.map(readResult)
+    if (results.length === 0 || results.some((r) => r === undefined))
+      return undefined
+    // the "chance" of each result is its weight in the pool
+    const totalWeight = (results as Result[]).reduce((s, r) => s + r.chance, 0)
+    if (!(totalWeight > 0)) return undefined
+
+    return {
+      id,
+      type: 'sequenced_assembly',
+      inputs: mergeIngredients([
+        input,
+        ...steps.flatMap((s) =>
+          s.inputs.map((i) => ({ ...i, amount: i.amount * loops })),
+        ),
+      ]),
+      outputs: (results as Result[]).map((r) => ({
+        ...r,
+        chance: r.chance / totalWeight,
+      })),
+      assembly: { transitional: transitional.item, loops, steps },
+    }
   }
 
   /** A recipe of an addon's fan processing type, in Create's processing format. */

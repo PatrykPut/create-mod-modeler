@@ -1226,6 +1226,16 @@
    "name": "Horizontal Framed Glass Pane",
    "icon": "textures/create/horizontal_framed_glass_pane.png"
   },
+  "create:incomplete_precision_mechanism": {
+   "id": "create:incomplete_precision_mechanism",
+   "name": "Incomplete Precision Mechanism",
+   "icon": "textures/create/incomplete_precision_mechanism.png"
+  },
+  "create:incomplete_track": {
+   "id": "create:incomplete_track",
+   "name": "Incomplete Track",
+   "icon": "textures/create/incomplete_track.png"
+  },
   "create:industrial_iron_block": {
    "id": "create:industrial_iron_block",
    "name": "Block of Industrial Iron",
@@ -2358,6 +2368,11 @@
    "name": "Tiled Glass Pane",
    "icon": "textures/create/tiled_glass_pane.png"
   },
+  "create:track": {
+   "id": "create:track",
+   "name": "Train Track",
+   "icon": "textures/create/track.png"
+  },
   "create:track_observer": {
    "id": "create:track_observer",
    "name": "Train Observer",
@@ -2392,6 +2407,11 @@
    "id": "create:tuff_pillar",
    "name": "Tuff Pillar",
    "icon": "textures/create/tuff_pillar.png"
+  },
+  "create:unprocessed_obsidian_sheet": {
+   "id": "create:unprocessed_obsidian_sheet",
+   "name": "Unprocessed Obsidian Sheet",
+   "icon": "textures/create/unprocessed_obsidian_sheet.png"
   },
   "create:veridium": {
    "id": "create:veridium",
@@ -3519,6 +3539,11 @@
    "id": "minecraft:clay_ball",
    "name": "Clay Ball",
    "icon": "textures/minecraft/clay_ball.png"
+  },
+  "minecraft:clock": {
+   "id": "minecraft:clock",
+   "name": "Clock",
+   "icon": "textures/minecraft/clock.png"
   },
   "minecraft:coal": {
    "id": "minecraft:coal",
@@ -7242,6 +7267,16 @@
    "name": "Seats (any)",
    "icon": "textures/create/white_seat.png"
   },
+  "#create:sequenced_assembly/track/step_1/input": {
+   "id": "#create:sequenced_assembly/track/step_1/input",
+   "name": "Iron Nugget / Zinc Nugget",
+   "icon": "textures/minecraft/iron_nugget.png"
+  },
+  "#create:sleepers": {
+   "id": "#create:sleepers",
+   "name": "Stone Slab / Smooth Stone Slab / Andesite Slab",
+   "icon": "textures/minecraft/stone_slab.png"
+  },
   "#create:stone_types/andesite": {
    "id": "#create:stone_types/andesite",
    "name": "Andesite (any)",
@@ -7855,6 +7890,15 @@
    "create:green_seat",
    "create:red_seat",
    "create:black_seat"
+  ],
+  "#create:sequenced_assembly/track/step_1/input": [
+   "minecraft:iron_nugget",
+   "create:zinc_nugget"
+  ],
+  "#create:sleepers": [
+   "minecraft:stone_slab",
+   "minecraft:smooth_stone_slab",
+   "minecraft:andesite_slab"
   ],
   "#create:stone_types/andesite": [
    "create:cut_andesite",
@@ -25285,6 +25329,201 @@
     }
    ],
    "derivedFrom": "stonecutting"
+  },
+  {
+   "id": "create:sequenced_assembly/precision_mechanism",
+   "type": "sequenced_assembly",
+   "inputs": [
+    {
+     "item": "create:golden_sheet",
+     "amount": 1
+    },
+    {
+     "item": "create:cogwheel",
+     "amount": 5
+    },
+    {
+     "item": "create:large_cogwheel",
+     "amount": 5
+    },
+    {
+     "item": "minecraft:iron_nugget",
+     "amount": 5
+    }
+   ],
+   "outputs": [
+    {
+     "item": "create:precision_mechanism",
+     "amount": 1,
+     "chance": 0.8
+    },
+    {
+     "item": "create:golden_sheet",
+     "amount": 1,
+     "chance": 0.05333333333333334
+    },
+    {
+     "item": "create:andesite_alloy",
+     "amount": 1,
+     "chance": 0.05333333333333334
+    },
+    {
+     "item": "create:cogwheel",
+     "amount": 1,
+     "chance": 0.03333333333333333
+    },
+    {
+     "item": "minecraft:gold_nugget",
+     "amount": 1,
+     "chance": 0.02
+    },
+    {
+     "item": "create:shaft",
+     "amount": 1,
+     "chance": 0.013333333333333334
+    },
+    {
+     "item": "create:crushed_raw_gold",
+     "amount": 1,
+     "chance": 0.013333333333333334
+    },
+    {
+     "item": "minecraft:iron_ingot",
+     "amount": 1,
+     "chance": 0.006666666666666667
+    },
+    {
+     "item": "minecraft:clock",
+     "amount": 1,
+     "chance": 0.006666666666666667
+    }
+   ],
+   "assembly": {
+    "transitional": "create:incomplete_precision_mechanism",
+    "loops": 5,
+    "steps": [
+     {
+      "type": "deploying",
+      "inputs": [
+       {
+        "item": "create:cogwheel",
+        "amount": 1
+       }
+      ]
+     },
+     {
+      "type": "deploying",
+      "inputs": [
+       {
+        "item": "create:large_cogwheel",
+        "amount": 1
+       }
+      ]
+     },
+     {
+      "type": "deploying",
+      "inputs": [
+       {
+        "item": "minecraft:iron_nugget",
+        "amount": 1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "create:sequenced_assembly/sturdy_sheet",
+   "type": "sequenced_assembly",
+   "inputs": [
+    {
+     "item": "create:powdered_obsidian",
+     "amount": 1
+    },
+    {
+     "item": "fluid:minecraft:lava",
+     "amount": 500
+    }
+   ],
+   "outputs": [
+    {
+     "item": "create:sturdy_sheet",
+     "amount": 1,
+     "chance": 1
+    }
+   ],
+   "assembly": {
+    "transitional": "create:unprocessed_obsidian_sheet",
+    "loops": 1,
+    "steps": [
+     {
+      "type": "filling",
+      "inputs": [
+       {
+        "item": "fluid:minecraft:lava",
+        "amount": 500
+       }
+      ]
+     },
+     {
+      "type": "pressing",
+      "inputs": []
+     },
+     {
+      "type": "pressing",
+      "inputs": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "create:sequenced_assembly/track",
+   "type": "sequenced_assembly",
+   "inputs": [
+    {
+     "item": "#create:sleepers",
+     "amount": 1
+    },
+    {
+     "item": "#create:sequenced_assembly/track/step_1/input",
+     "amount": 2
+    }
+   ],
+   "outputs": [
+    {
+     "item": "create:track",
+     "amount": 1,
+     "chance": 1
+    }
+   ],
+   "assembly": {
+    "transitional": "create:incomplete_track",
+    "loops": 1,
+    "steps": [
+     {
+      "type": "deploying",
+      "inputs": [
+       {
+        "item": "#create:sequenced_assembly/track/step_1/input",
+        "amount": 1
+       }
+      ]
+     },
+     {
+      "type": "deploying",
+      "inputs": [
+       {
+        "item": "#create:sequenced_assembly/track/step_1/input",
+        "amount": 1
+       }
+      ]
+     },
+     {
+      "type": "pressing",
+      "inputs": []
+     }
+    ]
+   }
   },
   {
    "id": "create:small_andesite_brick_slab_from_stone_types_andesite_stonecutting",
