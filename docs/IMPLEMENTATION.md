@@ -15,7 +15,7 @@ src/core/            pure TypeScript, no React
   solver/            graph → linear program → rates, flows, shortage/surplus
   derive/            machine counts, utilisation, SU, burners/fuel, edge limits
 src/ui/              React + React Flow (@xyflow/react) + Zustand store
-.github/workflows/   ci.yml (lint, typecheck, test), deploy.yml (GitHub Pages)
+.github/workflows/   ci.yml (lint, typecheck, test, e2e, then GitHub Pages)
 ```
 
 Rule: `src/core` never imports from `src/ui`. Everything the UI shows is computed by `core` and covered by tests.

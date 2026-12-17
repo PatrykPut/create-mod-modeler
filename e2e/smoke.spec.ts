@@ -64,6 +64,28 @@ test('builds a chain by clicking items', async ({ page }) => {
   await expect(page.locator('.summary')).not.toContainText('Shortage')
 })
 
+test('keeps a typed rate as typed in every time unit', async ({ page }) => {
+  await openIronChain(page)
+  await page.getByText('Settings', { exact: true }).click()
+  await page.getByLabel('Show rates').selectOption('hour')
+  await page.keyboard.press('Escape')
+  await page
+    .locator('.react-flow__node', { hasText: 'Mechanical Press' })
+    .locator('.node-title')
+    .click()
+  const target = page.getByLabel('Make per hour')
+  await target.fill('')
+  await target.pressSequentially('1000')
+  await expect(target).toHaveValue('1000')
+
+  // switching the unit shows a rounded rate, not the full float
+  await page.getByText('Settings', { exact: true }).click()
+  await page.getByLabel('Show rates').selectOption('minute')
+  await expect(page.getByLabel('Make per minute')).toHaveValue('16.666667')
+  await page.getByLabel('Show rates').selectOption('hour')
+  await expect(target).toHaveValue('1000')
+})
+
 test('offers only farms, generators and pumps as sources', async ({ page }) => {
   await page.goto('./')
   await page.getByRole('button', { name: 'Add source' }).click()

@@ -15,3 +15,4 @@ Node-based production planner for the Minecraft mod Create (static web app, GitH
 - UI text is English only.
 - Before committing: `npm run lint && npm run typecheck && npm test && npm run format:check`.
 - UI changes: also `npm run e2e` (Playwright smoke test); rerun `npm run screenshots` when the README images go stale.
+- After every finished change, commit it and push to `main` right away, without asking first. Run the checks above before; if one fails, fix it instead of pushing. A push deploys the live site once CI passes.

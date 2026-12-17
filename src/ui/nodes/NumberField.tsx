@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { formatInput } from '../format'
 
 interface Props {
   label: string
@@ -23,13 +24,13 @@ export function NumberField({
   title,
   onChange,
 }: Props) {
-  const [text, setText] = useState(value === undefined ? '' : String(value))
+  const [text, setText] = useState(formatInput(value))
   // follow outside changes (e.g. switching the time unit) without clobbering typing
   const [seen, setSeen] = useState(value)
   if (value !== seen) {
     setSeen(value)
-    if (value === undefined ? text !== '' : Number(text) !== value)
-      setText(value === undefined ? '' : String(value))
+    const typed = text === '' ? undefined : Number(text)
+    if (formatInput(typed) !== formatInput(value)) setText(formatInput(value))
   }
 
   return (

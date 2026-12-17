@@ -12,6 +12,13 @@ export function formatNumber(value: number): string {
   return value.toLocaleString('en-US', { maximumFractionDigits: digits })
 }
 
+/**
+ * Text of a number in an input field. Rates are stored per minute, so 1000 per hour comes back
+ * as 1000.0000000000001; rounding hides such float noise.
+ */
+export const formatInput = (value: number | undefined) =>
+  value === undefined ? '' : String(Number(value.toFixed(6)))
+
 /** @param resource fluids are shown in mB */
 export function formatRate(
   perMinute: number,
