@@ -121,6 +121,45 @@ test('selects every node with Ctrl+A, but not inside a text field', async ({
   await expect(page.locator('.node-details')).toHaveCount(0)
 })
 
+test('undoes and redoes changes with Ctrl+Z and Ctrl+Y', async ({ page }) => {
+  await openIronChain(page)
+  const nodes = page.locator('.react-flow__node')
+  const first = nodes.first()
+  const start = await first.boundingBox()
+
+  // a whole drag is one step
+  await first.locator('.node-header').hover()
+  await page.mouse.down()
+  await page.mouse.move(start!.x + 60, start!.y + 40, { steps: 10 })
+  await page.mouse.move(start!.x + 160, start!.y + 90, { steps: 10 })
+  await page.mouse.up()
+  await expect
+    .poll(async () => (await first.boundingBox())!.x)
+    .not.toBeCloseTo(start!.x, 0)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect
+    .poll(async () => (await first.boundingBox())!.x)
+    .toBeCloseTo(start!.x, 0)
+
+  // deleting a node and its edges is one step
+  const edges = page.locator('.react-flow__edge')
+  const edgeCount = await edges.count()
+  await page.locator('.react-flow__pane').click()
+  await first.locator('.node-header').click()
+  await page.keyboard.press('Delete')
+  await expect(nodes).toHaveCount(4)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(nodes).toHaveCount(5)
+  await expect(edges).toHaveCount(edgeCount)
+  await page.keyboard.press('ControlOrMeta+y')
+  await expect(nodes).toHaveCount(4)
+  await page.keyboard.press('ControlOrMeta+Shift+z')
+  await expect(nodes).toHaveCount(4)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(nodes).toHaveCount(5)
+  await expect(page.locator('.summary')).toContainText('Iron Ingot')
+})
+
 test('changes the belt speed on an edge', async ({ page }) => {
   await openIronChain(page)
   await page.getByRole('button', { name: /needs 2 belts/ }).click()

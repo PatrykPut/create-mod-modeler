@@ -33,6 +33,14 @@ interface PlanState {
   plan: Plan
   currentId: string
   library: Record<string, SavedPlan>
+  /** Earlier states of the open plan, oldest first; not saved. */
+  past: Plan[]
+  /** States undone, the next one to redo last; not saved. */
+  future: Plan[]
+  undo(): void
+  redo(): void
+  /** Runs several changes that undo as one step. */
+  batch(changes: () => void): void
   newPlan(): void
   openPlan(id: string): void
   renamePlan(id: string, name: string): void
@@ -129,25 +137,62 @@ export function migrate(persisted: unknown, version: number): Persisted {
 
 const initial = savedPlan(DEFAULT_NAME, emptyPlan())
 
+/** Undo steps kept per open plan. */
+export const MAX_UNDO = 100
+/** Changes of the same kind closer together than this undo as one step (a drag, typing). */
+export const MERGE_MS = 1000
+
 export const usePlanStore = create<PlanState>()(
   persist(
     (set, get) => {
-      const update = (fn: (plan: Plan) => Partial<Plan>) =>
-        set(({ plan, currentId, library }) => {
-          const next = { ...plan, ...fn(plan) }
-          const saved = {
-            ...library[currentId],
-            plan: next,
-            updatedAt: Date.now(),
-          }
-          return { plan: next, library: { ...library, [currentId]: saved } }
-        })
-      const open = (saved: SavedPlan, library = get().library) =>
+      /** Shows `plan` and keeps it in the library. */
+      const show = (plan: Plan) => {
+        const { currentId, library } = get()
+        const saved = { ...library[currentId], plan, updatedAt: Date.now() }
+        return { plan, library: { ...library, [currentId]: saved } }
+      }
+
+      // what the last recorded change was, to merge the next one of the same kind into it
+      let last: { kind: string; at: number } | undefined
+      let batching = false
+      /** Remembers the plan before a change, unless the change continues the last one. */
+      const record = (kind: string | undefined) => {
+        const now = Date.now()
+        const merges =
+          kind !== undefined && last?.kind === kind && now - last.at < MERGE_MS
+        last = kind === undefined ? undefined : { kind, at: now }
+        if (batching || merges) return
+        set(({ plan, past }) => ({
+          past: [...past, plan].slice(-MAX_UNDO),
+          future: [],
+        }))
+      }
+
+      /**
+       * Changes the open plan. `kind` names what changes (e.g. one node's position) so a run of
+       * such changes undoes at once; `undoable: false` for changes the app makes on its own.
+       */
+      const update = (
+        fn: (plan: Plan) => Partial<Plan>,
+        kind?: string,
+        undoable = true,
+      ) => {
+        const patch = fn(get().plan)
+        if (Object.keys(patch).length === 0) return
+        if (undoable) record(kind)
+        set(show({ ...get().plan, ...patch }))
+      }
+
+      const open = (saved: SavedPlan, library = get().library) => {
+        last = undefined
         set({
           plan: saved.plan,
           currentId: saved.id,
           library: { ...library, [saved.id]: saved },
+          past: [],
+          future: [],
         })
+      }
       const namesIn = (library: PlanState['library']) =>
         Object.values(library).map((p) => p.name)
       const names = () => namesIn(get().library)
@@ -155,17 +200,61 @@ export const usePlanStore = create<PlanState>()(
         update((plan) => ({ nodes: [...plan.nodes, node] }))
         return node.id
       }
+      const keys = (patch: object) => Object.keys(patch).sort().join()
       const patchNode = (id: string, patch: Partial<PlanNode>) =>
-        update((plan) => ({
-          nodes: plan.nodes.map((n) =>
-            n.id === id ? ({ ...n, ...patch } as PlanNode) : n,
-          ),
-        }))
+        update(
+          (plan) => ({
+            nodes: plan.nodes.map((n) =>
+              n.id === id ? ({ ...n, ...patch } as PlanNode) : n,
+            ),
+          }),
+          // a drag moves every selected node, so all moves are one kind
+          'position' in patch ? 'move' : `node:${id}:${keys(patch)}`,
+        )
 
       return {
         plan: initial.plan,
         currentId: initial.id,
         library: { [initial.id]: initial },
+        past: [],
+        future: [],
+        undo: () => {
+          const { plan, past, future } = get()
+          const previous = past.at(-1)
+          if (!previous) return
+          last = undefined
+          set({
+            ...show(previous),
+            past: past.slice(0, -1),
+            future: [...future, plan],
+          })
+        },
+        redo: () => {
+          const { plan, past, future } = get()
+          const next = future.at(-1)
+          if (!next) return
+          last = undefined
+          set({
+            ...show(next),
+            past: [...past, plan],
+            future: future.slice(0, -1),
+          })
+        },
+        batch: (changes) => {
+          if (batching) return changes()
+          const before = get().plan
+          record(undefined)
+          batching = true
+          try {
+            changes()
+          } finally {
+            batching = false
+            last = undefined
+          }
+          // nothing changed: drop the step again
+          if (get().plan === before)
+            set(({ past }) => ({ past: past.slice(0, -1) }))
+        },
         newPlan: () =>
           open(savedPlan(uniqueName('New plan', names()), emptyPlan())),
         openPlan: (id) => {
@@ -230,13 +319,20 @@ export const usePlanStore = create<PlanState>()(
         updateSourceNode: patchNode,
         updatePowerNode: patchNode,
         moveNode: (id, position) => patchNode(id, { position }),
+        // React Flow deletes a selection's nodes and edges in separate calls: one kind
         removeNodes: (ids) =>
-          update((plan) => ({
-            nodes: plan.nodes.filter((n) => !ids.includes(n.id)),
-            edges: plan.edges.filter(
-              (e) => !ids.includes(e.source) && !ids.includes(e.target),
-            ),
-          })),
+          update(
+            (plan) =>
+              plan.nodes.some((n) => ids.includes(n.id))
+                ? {
+                    nodes: plan.nodes.filter((n) => !ids.includes(n.id)),
+                    edges: plan.edges.filter(
+                      (e) => !ids.includes(e.source) && !ids.includes(e.target),
+                    ),
+                  }
+                : {},
+            'remove',
+          ),
         connect: (edge) =>
           update((plan) =>
             plan.edges.some(
@@ -250,18 +346,29 @@ export const usePlanStore = create<PlanState>()(
               : { edges: [...plan.edges, { ...edge, id: newId() }] },
           ),
         updateEdge: (id, patch) =>
-          update((plan) => ({
-            edges: plan.edges.map((e) =>
-              e.id === id ? { ...e, ...patch } : e,
-            ),
-          })),
+          update(
+            (plan) => ({
+              edges: plan.edges.map((e) =>
+                e.id === id ? { ...e, ...patch } : e,
+              ),
+            }),
+            `edge:${id}:${keys(patch)}`,
+          ),
         removeEdges: (ids) =>
-          update((plan) => ({
-            edges: plan.edges.filter((e) => !ids.includes(e.id)),
-          })),
+          update(
+            (plan) =>
+              plan.edges.some((e) => ids.includes(e.id))
+                ? { edges: plan.edges.filter((e) => !ids.includes(e.id)) }
+                : {},
+            'remove',
+          ),
         updateSettings: (patch) =>
-          update((plan) => ({ settings: { ...plan.settings, ...patch } })),
-        setAddons: (addons) => update(() => ({ addons })),
+          update(
+            (plan) => ({ settings: { ...plan.settings, ...patch } }),
+            `settings:${keys(patch)}`,
+          ),
+        // kept current from the loaded packs, not something to undo
+        setAddons: (addons) => update(() => ({ addons }), undefined, false),
       }
     },
     {

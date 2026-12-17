@@ -25,7 +25,7 @@ import { RecipeNodeView, type RecipeFlowNode } from './nodes/RecipeNodeView'
 import { SourceNodeView, type SourceFlowNode } from './nodes/SourceNodeView'
 import { PortActionContext, type PortAction } from './nodes/portAction'
 import { freeSpot, NODE_HEIGHT, NODE_WIDTH, STEP_GAP } from './placement'
-import { isSelectAll } from './shortcuts'
+import { shortcutOf } from './shortcuts'
 import { StartPanel } from './StartPanel'
 import { usePlanStore } from './store'
 import { TransportEdge, type TransportFlowEdge } from './TransportEdge'
@@ -231,11 +231,14 @@ export function Canvas() {
       return next.set(id, { selected: true })
     })
 
-  // Ctrl+A selects every node and edge, to move or delete them together
+  // Ctrl+A selects every node and edge, to move or delete them together; Ctrl+Z undoes
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (dialog || !isSelectAll(event)) return
+      const shortcut = dialog ? undefined : shortcutOf(event)
+      if (!shortcut) return
       event.preventDefault()
+      if (shortcut === 'undo') return store().undo()
+      if (shortcut === 'redo') return store().redo()
       const { nodes, edges } = store().plan
       setNodeState(
         (state) =>
@@ -251,6 +254,12 @@ export function Canvas() {
 
   const choose = (choice: AddChoice) => {
     if (!dialog) return
+    // the node, its target and its edge undo together
+    store().batch(() => add(choice, dialog))
+    setDialog(undefined)
+  }
+
+  const add = (choice: AddChoice, dialog: DialogState) => {
     const first = store().plan.nodes.length === 0
     const id =
       choice.kind === 'recipe'
@@ -297,7 +306,6 @@ export function Canvas() {
       }
     }
     select(id)
-    setDialog(undefined)
   }
 
   return (
