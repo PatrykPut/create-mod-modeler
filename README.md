@@ -10,13 +10,16 @@ Targets Create 6.0.10 on Minecraft 1.21.1 (NeoForge). See [docs/IMPLEMENTATION.m
 
 ## Features
 
-- **Recipe nodes** for all Create processing types plus vanilla smelting and crafting, with machine counts, utilisation and stress per node; RPM, stack size and targets per node
+- **Quick start**: search for a product or open one of three finished plans, then click an item to add what makes it or what uses it
+- **Recipe nodes** for all Create processing types plus vanilla smelting and crafting, with machine counts and stress on every node; utilisation, RPM, stack size and targets when a node is selected
 - **Sources** only for what Create automates (block generators, tree and crop farms, pumped water and lava); generator blocks show the Mechanical Drills they need. Anything else stays an open input
 - **One solver for the whole graph**: chance outputs as averages, cycles, surplus and shortage instead of errors
 - **Heat and fuel**: Blaze Burners per basin and their fuel as a wireable input
 - **Transport** per edge: belt, chute or pipe with its limit and the lanes needed when it is exceeded
 - **Power**: water wheels, windmills, hand cranks, creative motors and steam engines (with boiler level and pumps) against the plan's stress
 - **Plans**: several named plans saved in the browser, JSON export/import, share links with the plan in the URL, summary as CSV
+
+![The empty canvas with a search and three example plans](docs/screenshots/start.png)
 
 ![Choosing a belt on an edge; the slow belt needs a second lane](docs/screenshots/transport.png)
 

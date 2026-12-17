@@ -18,7 +18,8 @@
     "data": "node scripts/data/build.ts"
   },
   "dependencies": {
-    "@fontsource/pixelify-sans": "^5.3.0",
+    "@fontsource/barlow-semi-condensed": "^5.3.1",
+    "@fontsource/jersey-20": "^5.3.1",
     "@xyflow/react": "^12.12.0",
     "fflate": "^0.8.2",
     "react": "^19.3.1",

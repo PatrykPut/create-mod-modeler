@@ -57,7 +57,18 @@ Each edge has a transport type: **Belt**, **Chute**, **Pipe** or **Ideal** (unli
 
 ### Summary panel
 
-Side panel next to the graph: raw inputs, products, surplus and bottlenecks, machine list with counts (BOM), Blaze Burners and fuel, SU usage vs. capacity. Exportable as text/CSV.
+Side panel next to the graph, hidden while the plan is empty. Problems first (shortage, bottlenecks), then what the plan makes (targets before by-products), what it needs and what to build, including Blaze Burners and fuel. SU usage vs. capacity stays in view at the bottom. Exportable as CSV.
+
+### Look and interaction
+
+- **Blueprint.** The canvas is Create's blue schematic paper, steps are pale cards on it (`src/ui/theme.css`, colours as CSS variables). Brass marks what can be done next or is selected, red what does not work. Text is Barlow Semi Condensed; the pixel font Jersey 20 is only for the title, headlines and big numbers.
+- **A node shows what to build:** machine, count, items and rates. Utilisation and settings open when the node is selected; values set by hand stay visible as chips. The ⓘ with an assumption is always shown. Node headers have a fixed height so the ports of neighbours line up.
+- **Edges look like their transport:** belt, chute, copper pipe, or a dashed line while ideal. Belts and pipes move, faster at higher RPM (off for `prefers-reduced-motion` and above 40 edges).
+- **Clicking an item slot** offers what makes it (input) or uses it (output); dragging from a port does the same at the drop point. New nodes are selected and placed where they cover nothing.
+- **Defaults that give numbers at once:** the first recipe of an empty plan gets a target of 60/min (60,000 mB for fluids), and a source added to feed an input is unlimited.
+- **Search** (`src/core/search.ts`) ranks recipes that make the item (exact name, then prefix; packing recipes and by-products later) before recipes that use it.
+- **Empty canvas:** a search and three example plans (`src/core/examples.ts`, tested to solve without shortage, bottleneck or missing power).
+- Plan-wide RPM, stack size and time unit are under Settings. The layout is for desktop screens; phones are out of scope.
 
 ## 4. Mechanics reference (from Create source, `mc1.21.1/dev`)
 

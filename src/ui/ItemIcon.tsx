@@ -9,20 +9,30 @@ function hue(id: string) {
 }
 
 /** Machine icons in node headers. */
-export const MACHINE_ICON_SIZE = 28
+export const MACHINE_ICON_SIZE = 52
 
-export function ItemIcon({ item, size = 20 }: { item: string; size?: number }) {
+export function ItemIcon({
+  item,
+  size = 24,
+  tip,
+}: {
+  item: string
+  size?: number
+  /** Tooltip instead of the item's name; null = none. */
+  tip?: string | null
+}) {
   const info = useCatalog().item(item)
   const packIcon = usePackStore((s) => s.iconUrls[item])
   // icons of addon items the plan saved, for packs that are not loaded
   const savedIcon = usePlanStore((s) => s.plan.addons?.icons?.[item])
+  const label = tip === undefined ? info.name : (tip ?? undefined)
   if (info.icon || packIcon || savedIcon)
     return (
       <img
         className={info.rendered ? 'item-icon is-rendered' : 'item-icon'}
         src={packIcon ?? savedIcon ?? import.meta.env.BASE_URL + info.icon}
         alt=""
-        data-tip={info.name}
+        data-tip={label}
         width={size}
         height={size}
       />
@@ -35,7 +45,7 @@ export function ItemIcon({ item, size = 20 }: { item: string; size?: number }) {
   return (
     <span
       className="item-icon item-icon-placeholder"
-      data-tip={info.name}
+      data-tip={label}
       style={{
         width: size,
         height: size,

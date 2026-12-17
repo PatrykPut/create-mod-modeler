@@ -91,7 +91,7 @@ Left for later: fan-driven chutes, funnel extraction rates, separate kinetic net
 - [x] Multiple named plans, JSON export/import, share link (compressed plan in URL), CSV export of the summary
   - Plan library in browser storage (v1 single plan migrates to "My plan"); file format `create-mod-modeler/plan`; share link `#plan=` with deflate-raw + base64url; CSV `section,id,name,amount,unit` in the chosen time unit
 - [x] Create-style dark theme (andesite / brass / copper), readable font, pixel icons
-  - System font for text, Pixelify Sans (OFL, bundled) for the logo, pixel-art cog as logo and favicon
+  - Pixel-art cog as logo and favicon; fonts since replaced by the blueprint redesign (DESIGN §3)
 - [x] Tooltips for approximations and assumptions; "Not affiliated" notice
   - One styled tooltip layer for every `data-tip` (hover and keyboard focus); ⓘ notes on machines, drills, power sources, transport types and summary sections
 - [x] Playwright smoke test; README with screenshots
@@ -121,9 +121,10 @@ Left for later: fan-driven chutes, funnel extraction rates, separate kinetic net
 
 - [x] Sources limited to generators, tree farms, crop farms and pumps; limestone and scoria generators with drills; invalid sources removed on load (store version 3) and on import with a notice
 - [x] Machine icons: isometric renders of the machine blocks in node headers, the add dialog and the summary's machine list
-- [x] Plan-wide default stack size in the header (`settings.stackSize`, optional; nodes override it)
+- [x] Plan-wide default stack size in the settings (`settings.stackSize`, optional; nodes override it)
 - [x] Search metadata: title and description, canonical, Open Graph/Twitter card, `WebApplication` JSON-LD in `index.html`; `public/sitemap.xml`; `public/og-image.png` is rewritten by `npm run screenshots`
-- Left for later: harvesters, saws and farm sizes per farm source; isometric icons for all block items
+- [x] Blueprint redesign: node settings on selection, edges drawn as belts/chutes/pipes, start screen with example plans, ranked recipe search, next step by clicking an item (DESIGN §3)
+- Left for later: phone layout; harvesters, saws and farm sizes per farm source; isometric icons for all block items
 
 ## Open verifications
 

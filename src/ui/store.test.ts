@@ -71,4 +71,26 @@ describe('plan library', () => {
     expect(store().library[store().currentId].name).toMatch(/^Start \(\d+\)$/)
     expect(store().plan).toEqual(plan)
   })
+  it('opens an example in place of an empty plan, but keeps a used one', () => {
+    const example: Plan = {
+      ...emptyPlan(),
+      nodes: [
+        {
+          id: 'p',
+          kind: 'power',
+          source: 'windmill',
+          position: { x: 0, y: 0 },
+        },
+      ],
+    }
+    const empty = store().currentId
+    store().openExample('Example', example)
+    const first = store().currentId
+    expect(store().library[empty]).toBeUndefined()
+    expect(store().plan).toEqual(example)
+
+    store().openExample('Example', example)
+    expect(store().library[first]).toBeDefined()
+    expect(store().library[store().currentId].name).toBe('Example (2)')
+  })
 })

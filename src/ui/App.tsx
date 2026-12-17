@@ -5,6 +5,7 @@ import { MAX_STACK_SIZE } from '../core/model/plan'
 import type { TimeUnit } from '../core/units'
 import { AnalysisContext } from './analysis'
 import { Canvas } from './Canvas'
+import { Dropdown } from './Dropdown'
 import { NumberField } from './nodes/NumberField'
 import { PackDialog } from './PackDialog'
 import { useCatalog, usePackStore } from './packs'
@@ -46,49 +47,52 @@ export function App() {
             />
             Create Mod Modeler
           </h1>
-          <span className="app-version">
-            Create {meta.create} · Minecraft {meta.minecraft}
-          </span>
           <PlanMenu />
-          <button
-            className="button app-addons"
-            onClick={() => setPacksOpen(true)}
-          >
-            Addons{activePacks > 0 && ` (${activePacks})`}
-          </button>
-          <div className="app-settings">
-            <NumberField
-              label="Global RPM"
-              value={plan.settings.rpm}
-              min={1}
-              max={256}
-              onChange={(rpm) => rpm !== undefined && updateSettings({ rpm })}
-            />
-            <NumberField
-              label="Stack size"
-              value={plan.settings.stackSize}
-              placeholder={String(DEFAULT_STACK_SIZE)}
-              min={1}
-              max={MAX_STACK_SIZE}
-              step={1}
-              title="Items per stack for fans and crushing wheels, unless a node sets its own"
-              onChange={(stackSize) => updateSettings({ stackSize })}
-            />
-            <label className="field">
-              <span>Rates</span>
-              <select
-                value={plan.settings.timeUnit}
-                onChange={(e) =>
-                  updateSettings({ timeUnit: e.target.value as TimeUnit })
-                }
-              >
-                {UNITS.map((u) => (
-                  <option key={u.value} value={u.value}>
-                    {u.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <div className="app-tools">
+            <button className="button" onClick={() => setPacksOpen(true)}>
+              Addons{activePacks > 0 && ` (${activePacks})`}
+            </button>
+            <Dropdown label="Settings" className="is-right">
+              <div className="settings">
+                <label className="field">
+                  <span>Show rates</span>
+                  <select
+                    value={plan.settings.timeUnit}
+                    onChange={(e) =>
+                      updateSettings({ timeUnit: e.target.value as TimeUnit })
+                    }
+                  >
+                    {UNITS.map((u) => (
+                      <option key={u.value} value={u.value}>
+                        {u.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <NumberField
+                  label="Machine speed (RPM)"
+                  value={plan.settings.rpm}
+                  min={1}
+                  max={256}
+                  onChange={(rpm) =>
+                    rpm !== undefined && updateSettings({ rpm })
+                  }
+                />
+                <NumberField
+                  label="Stack size"
+                  value={plan.settings.stackSize}
+                  placeholder={String(DEFAULT_STACK_SIZE)}
+                  min={1}
+                  max={MAX_STACK_SIZE}
+                  step={1}
+                  onChange={(stackSize) => updateSettings({ stackSize })}
+                />
+                <p>
+                  Speed applies to every machine, belt and pump, stack size to
+                  fans and crushing wheels. A step can set its own.
+                </p>
+              </div>
+            </Dropdown>
           </div>
         </header>
         <div className="app-body">
@@ -98,11 +102,11 @@ export function App() {
               <Canvas />
             </ReactFlowProvider>
           </main>
-          <Summary />
+          {plan.nodes.length > 0 && <Summary />}
         </div>
         <footer className="app-footer">
-          Not affiliated with Mojang, Microsoft or the Create team. Textures ©
-          their owners.
+          For Create {meta.create} on Minecraft {meta.minecraft}. Not affiliated
+          with Mojang, Microsoft or the Create team. Textures © their owners.
         </footer>
         {packsOpen && <PackDialog onClose={() => setPacksOpen(false)} />}
         <TooltipLayer />

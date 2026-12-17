@@ -33,6 +33,11 @@ const TYPE_LABELS: Record<TransportType, string> = {
   pipe: 'Pipe',
 }
 
+const MAX_MOVING = 40
+
+/** Faster belts visibly run faster; one tread is one CSS dash period. */
+const treadSeconds = (rpm: number) => Math.max(0.25, 80 / rpm)
+
 export function TransportEdge(props: EdgeProps<TransportFlowEdge>) {
   const { id, data, selected } = props
   const [path, labelX, labelY] = getBezierPath(props)
@@ -49,6 +54,7 @@ export function TransportEdge(props: EdgeProps<TransportFlowEdge>) {
   }, [open])
   const analysis = useAnalysis().edges[id]
   const settings = usePlanStore((s) => s.plan.settings)
+  const edgeCount = usePlanStore((s) => s.plan.edges.length)
   const updateEdge = usePlanStore((s) => s.updateEdge)
   if (!data) return null
 
@@ -63,6 +69,17 @@ export function TransportEdge(props: EdgeProps<TransportFlowEdge>) {
   const lanes = analysis?.lanes ?? 1
   const [one, many] = LANE_NAMES[type]
   const unit = settings.timeUnit
+  const rpm = transport?.rpm ?? settings.rpm
+  const flow = analysis?.flow ?? 0
+  // repainting many lines every frame would keep big plans busy
+  const moving = flow > 0 && type !== 'chute' && edgeCount <= MAX_MOVING
+
+  const rate = formatRate(flow, unit, edge.item)
+  const name = over
+    ? `${rate}, needs ${lanes} ${many}`
+    : type === 'ideal'
+      ? rate
+      : `${rate} by ${one}`
 
   const setTransport = (patch: Partial<Transport> | null) =>
     updateEdge(id, {
@@ -75,28 +92,36 @@ export function TransportEdge(props: EdgeProps<TransportFlowEdge>) {
       <BaseEdge
         id={id}
         path={path}
-        className={`react-flow__edge-path ${over ? 'is-over' : ''}`}
+        className={`edge-line is-${type} ${over ? 'is-over' : ''}`}
       />
+      {type !== 'ideal' && (
+        <path
+          d={path}
+          className={`edge-tread is-${type} ${moving ? 'is-moving' : ''}`}
+          style={{ animationDuration: `${treadSeconds(rpm)}s` }}
+        />
+      )}
       <EdgeLabelRenderer>
         <div
           ref={label}
           className={`edge-label nodrag nopan ${over ? 'is-over' : ''} ${selected ? 'is-selected' : ''}`}
           style={{
-            transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+            transform: `translate(-50%, 9px) translate(${labelX}px, ${labelY}px)`,
           }}
         >
           <button
             className="edge-label-button"
+            aria-label={name}
             data-tip={
               analysis?.limit === undefined
-                ? 'Click to choose belt, chute or pipe'
-                : `Limit ${formatRate(analysis.limit, unit, edge.item)} per ${one}`
+                ? fluid
+                  ? 'Click to carry it by pipe'
+                  : 'Click to choose a belt or chute'
+                : `${rate}; one ${one} carries up to ${formatRate(analysis.limit, unit, edge.item)}`
             }
             onClick={() => setOpen(!open)}
           >
-            {formatRate(analysis?.flow ?? 0, unit, edge.item)}
-            {type !== 'ideal' &&
-              (over ? ` · needs ${lanes} ${many}` : ` · ${one}`)}
+            {over ? `Needs ${lanes} ${many}` : rate}
           </button>
           {open && (
             <div className="edge-popover">

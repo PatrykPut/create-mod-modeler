@@ -40,6 +40,8 @@ interface PlanState {
   deletePlan(id: string): void
   /** Adds a plan (from a file or share link) and opens it. */
   importPlan(name: string, plan: Plan): void
+  /** Like importPlan, but an empty open plan makes way for the example. */
+  openExample(name: string, plan: Plan): void
   addRecipeNode(
     recipeId: string,
     machineId: MachineId,
@@ -146,7 +148,9 @@ export const usePlanStore = create<PlanState>()(
           currentId: saved.id,
           library: { ...library, [saved.id]: saved },
         })
-      const names = () => Object.values(get().library).map((p) => p.name)
+      const namesIn = (library: PlanState['library']) =>
+        Object.values(library).map((p) => p.name)
+      const names = () => namesIn(get().library)
       const addNode = (node: PlanNode) => {
         update((plan) => ({ nodes: [...plan.nodes, node] }))
         return node.id
@@ -192,6 +196,18 @@ export const usePlanStore = create<PlanState>()(
         },
         importPlan: (name, plan) =>
           open(savedPlan(uniqueName(name, names()), plan)),
+        openExample: (name, example) => {
+          const { plan, currentId, library } = get()
+          const { [currentId]: _empty, ...rest } = library
+          const kept = plan.nodes.length === 0 ? rest : library
+          open(
+            savedPlan(
+              uniqueName(name, namesIn(kept)),
+              structuredClone(example),
+            ),
+            kept,
+          )
+        },
         addRecipeNode: (recipeId, machineId, position) =>
           addNode({
             id: newId(),

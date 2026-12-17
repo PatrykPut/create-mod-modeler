@@ -11,6 +11,7 @@ import {
 import type { Plan } from '../core/model/plan'
 import { useAnalysis } from './analysis'
 import type { Catalog } from '../core/catalog'
+import { Dropdown } from './Dropdown'
 import { useCatalog, usePackStore } from './packs'
 import { usePlanStore } from './store'
 
@@ -77,29 +78,17 @@ export function PlanMenu() {
   const analysis = useAnalysis()
   const catalog = useCatalog()
   const fileInput = useRef<HTMLInputElement>(null)
-  const menu = useRef<HTMLDetailsElement>(null)
   const [notice, setNotice] = useState<string>()
   const [notify] = useState(() => (text: string) => {
     setNotice(text)
     setTimeout(() => setNotice(undefined), NOTICE_MS)
   })
   useShareLinks(notify)
-  // close the File menu on a click elsewhere
-  useEffect(() => {
-    const close = (event: PointerEvent) => {
-      if (!menu.current?.contains(event.target as Node))
-        menu.current?.removeAttribute('open')
-    }
-    document.addEventListener('pointerdown', close)
-    return () => document.removeEventListener('pointerdown', close)
-  }, [])
-
   const current = library[currentId]
   const plans = Object.values(library).sort((a, b) =>
     a.name.localeCompare(b.name),
   )
   const run = async (action: () => void | Promise<void>) => {
-    menu.current?.removeAttribute('open')
     try {
       await action()
     } catch (error) {
@@ -139,38 +128,29 @@ export function PlanMenu() {
 
   return (
     <div className="plan-menu">
-      <select
-        aria-label="Open plan"
-        value={currentId}
-        onChange={(e) => store().openPlan(e.target.value)}
-      >
-        {plans.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name}
-          </option>
-        ))}
-      </select>
       <input
         className="plan-name"
         aria-label="Plan name"
         value={current?.name ?? ''}
         onChange={(e) => store().renamePlan(currentId, e.target.value)}
       />
-      <button className="button" onClick={() => store().newPlan()}>
-        New
-      </button>
-      <details className="dropdown" ref={menu}>
-        <summary className="button">File</summary>
-        <div className="dropdown-menu">
+      <Dropdown label="Plans" closeOnAction>
+        <div className="menu">
+          <div className="menu-plans" role="group" aria-label="Open plan">
+            {plans.map((p) => (
+              <button
+                key={p.id}
+                aria-current={p.id === currentId || undefined}
+                onClick={() => store().openPlan(p.id)}
+              >
+                {p.name || 'Unnamed plan'}
+              </button>
+            ))}
+          </div>
+          <button onClick={() => store().newPlan()}>New plan</button>
           <button onClick={() => run(() => store().duplicatePlan(currentId))}>
-            Duplicate plan
+            Duplicate this plan
           </button>
-          <button onClick={() => run(() => fileInput.current?.click())}>
-            Import JSON…
-          </button>
-          <button onClick={() => run(exportJson)}>Export JSON</button>
-          <button onClick={() => run(copyLink)}>Copy share link</button>
-          <button onClick={() => run(exportCsv)}>Export summary CSV</button>
           <button
             className="is-danger"
             onClick={() =>
@@ -180,10 +160,25 @@ export function PlanMenu() {
               })
             }
           >
-            Delete plan
+            Delete this plan
           </button>
+          <hr />
+          <button onClick={() => run(() => fileInput.current?.click())}>
+            Import plan file…
+          </button>
+          <button onClick={() => run(exportJson)}>Export plan file</button>
+          <button onClick={() => run(exportCsv)}>Export summary as CSV</button>
         </div>
-      </details>
+      </Dropdown>
+      {plan.nodes.length > 0 && (
+        <button
+          className="button"
+          data-tip="The link contains the whole plan"
+          onClick={() => run(copyLink)}
+        >
+          Copy share link
+        </button>
+      )}
       <input
         ref={fileInput}
         type="file"

@@ -1,60 +1,127 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Catalog, RecipeOption } from '../core/catalog'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { RecipeOption } from '../core/catalog'
 import { MACHINES, recipeMachineName } from '../core/machines'
+import { matchRank, searchRecipes } from '../core/search'
 import { SOURCE_KINDS, SOURCES, sourceKind } from '../core/sources'
+import { isFluid } from '../core/units'
 import { useCatalog } from './packs'
 import { ItemIcon } from './ItemIcon'
 
 /** What the dialog offers: recipes (optionally producing/consuming an item) or a source. */
 export type AddRequest =
-  | { kind: 'recipe'; produces?: string; consumes?: string }
-  | { kind: 'source'; item?: string }
+  { kind: 'recipe'; produces?: string; consumes?: string } | { kind: 'source' }
 
 export type AddChoice =
   { kind: 'recipe'; option: RecipeOption } | { kind: 'source'; item: string }
 
 const MAX_RESULTS = 60
 
-function matches(catalog: Catalog, query: string, ...items: string[]) {
-  if (!query) return true
-  const q = query.toLowerCase()
-  return items.some(
-    (item) =>
-      item.includes(q) || catalog.item(item).name.toLowerCase().includes(q),
+interface Section {
+  title?: string
+  choices: AddChoice[]
+}
+
+/** An item slot with its count in the corner, like in the inventory. */
+function Stack({
+  item,
+  amount,
+  chance,
+}: {
+  item: string
+  amount: number
+  chance?: number
+}) {
+  const { name } = useCatalog().item(item)
+  const fluid = isFluid(item)
+  return (
+    <span className="stack">
+      <span
+        className="slot"
+        data-tip={fluid ? `${amount} mB ${name}` : `${amount}× ${name}`}
+      >
+        <ItemIcon item={item} size={24} tip={null} />
+        {amount > 1 && !fluid && <b>{amount}</b>}
+      </span>
+      {chance !== undefined && chance < 1 && (
+        <small>{Math.round(chance * 1000) / 10}%</small>
+      )}
+    </span>
   )
 }
 
-function RecipeSummary({ option }: { option: RecipeOption }) {
-  const { recipe, machine } = option
-  const catalog = useCatalog()
+function Row({
+  icon,
+  title,
+  sub,
+  onClick,
+  children,
+}: {
+  icon: string
+  title: string
+  sub: string
+  onClick(): void
+  children?: ReactNode
+}) {
   return (
-    <>
-      <span className="recipe-io">
+    <li>
+      <button className="result" onClick={onClick}>
+        <ItemIcon item={icon} size={36} tip={null} />
+        <span className="result-text">
+          <strong>{title}</strong>
+          <span>{sub}</span>
+        </span>
+        {children}
+      </button>
+    </li>
+  )
+}
+
+function ChoiceRow({
+  choice,
+  onChoose,
+}: {
+  choice: AddChoice
+  onChoose(choice: AddChoice): void
+}) {
+  const catalog = useCatalog()
+  const choose = () => onChoose(choice)
+  if (choice.kind === 'source') {
+    const kind = SOURCE_KINDS[sourceKind(choice.item)!]
+    return (
+      <Row
+        icon={kind.block}
+        title={catalog.item(choice.item).name}
+        sub={kind.name}
+        onClick={choose}
+      >
+        <span className="result-recipe">
+          <Stack item={choice.item} amount={1} />
+        </span>
+      </Row>
+    )
+  }
+  const { recipe, machine } = choice.option
+  const names = new Set(recipe.outputs.map((o) => catalog.item(o.item).name))
+  return (
+    <Row
+      icon={MACHINES[machine].block}
+      title={[...names].join(', ')}
+      sub={
+        recipeMachineName(machine, recipe) +
+        (recipe.fan?.catalyst ? ` behind ${recipe.fan.catalyst}` : '')
+      }
+      onClick={choose}
+    >
+      <span className="result-recipe">
         {recipe.inputs.map((i) => (
-          <span key={i.item} className="recipe-stack">
-            {i.amount > 1 && `${i.amount}×`}
-            <ItemIcon item={i.item} />
-          </span>
+          <Stack key={i.item} {...i} />
         ))}
-        <span className="recipe-arrow">→</span>
+        <span className="result-arrow" aria-label="makes" />
         {recipe.outputs.map((o) => (
-          <span key={o.item + o.chance} className="recipe-stack">
-            {o.amount > 1 && `${o.amount}×`}
-            <ItemIcon item={o.item} />
-            {o.chance < 1 && <small>{Math.round(o.chance * 1000) / 10}%</small>}
-          </span>
+          <Stack key={o.item + o.chance + o.amount} {...o} />
         ))}
       </span>
-      <span className="recipe-label">
-        {recipe.outputs.map((o) => catalog.item(o.item).name).join(', ')}
-        <small>
-          {' · '}
-          <ItemIcon item={MACHINES[machine].block} size={16} />{' '}
-          {recipeMachineName(machine, recipe)}
-          {recipe.fan?.catalyst && ` behind ${recipe.fan.catalyst}`}
-        </small>
-      </span>
-    </>
+    </Row>
   )
 }
 
@@ -69,104 +136,114 @@ export function AddDialog({
 }) {
   const catalog = useCatalog()
   const [query, setQuery] = useState('')
-  const [kind, setKind] = useState(request.kind)
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => input.current?.focus(), [])
 
-  const recipeResults = useMemo(() => {
-    if (kind !== 'recipe' || request.kind !== 'recipe') return []
-    const pool = request.produces
-      ? catalog.producers(request.produces)
-      : request.consumes
-        ? catalog.consumers(request.consumes)
+  const sections = useMemo<Section[]>(() => {
+    const sources = (items: string[]): AddChoice[] =>
+      items
+        .filter((item) => sourceKind(item))
+        .map((item) => ({ item, rank: matchRank(catalog, query, item) }))
+        .filter(({ rank }) => rank !== undefined)
+        .sort((a, b) => a.rank! - b.rank!)
+        .map(({ item }) => ({ kind: 'source', item }))
+    const recipes = (options: RecipeOption[]): AddChoice[] =>
+      options.map((option) => ({ kind: 'recipe', option }))
+
+    if (request.kind === 'source')
+      return [{ choices: sources(SOURCES.map((s) => s.item)) }]
+    const { produces, consumes } = request
+    const pool = produces
+      ? catalog.producers(produces)
+      : consumes
+        ? catalog.consumers(consumes)
         : catalog.options()
-    return pool
-      .filter(({ recipe }) =>
-        matches(
-          catalog,
-          query,
-          ...recipe.outputs.map((o) => o.item),
-          ...recipe.inputs.map((i) => i.item),
-        ),
-      )
-      .slice(0, MAX_RESULTS)
-  }, [catalog, kind, request, query])
+    const { makes, uses } = searchRecipes(catalog, pool, query)
+    if (produces)
+      return [
+        // an input can also be fed by a farm, generator or pump
+        {
+          title: 'Farms and generators',
+          choices: sources(catalog.members(produces)),
+        },
+        { title: 'Recipes', choices: recipes([...makes, ...uses]) },
+      ]
+    if (consumes || !query.trim())
+      return [{ choices: recipes([...makes, ...uses]) }]
+    return [
+      { title: 'Makes it', choices: recipes(makes) },
+      { title: 'Uses it', choices: recipes(uses) },
+    ]
+  }, [catalog, request, query])
 
-  const sourceResults = useMemo(() => {
-    if (kind !== 'source') return []
-    const fixed = request.kind === 'source' ? request.item : request.produces
-    // only what a farm, generator or pump makes; a tag port takes any such member
-    return (fixed ? catalog.members(fixed) : SOURCES.map((s) => s.item))
-      .filter((item) => sourceKind(item) && matches(catalog, query, item))
-      .slice(0, MAX_RESULTS)
-  }, [catalog, kind, request, query])
+  const shown = sections
+    .filter((s) => s.choices.length > 0)
+    .map((s) => ({ ...s, choices: s.choices.slice(0, MAX_RESULTS) }))
+  const first = shown[0]?.choices[0]
 
-  // an input port can also be fed from a source, if one can make its item
-  const canSwitchToSource =
-    request.kind === 'recipe' &&
-    request.produces !== undefined &&
-    catalog.members(request.produces).some((item) => sourceKind(item))
+  const heading =
+    request.kind === 'source'
+      ? 'Add a source'
+      : request.produces
+        ? `What makes ${catalog.item(request.produces).name}?`
+        : request.consumes
+          ? `What uses ${catalog.item(request.consumes).name}?`
+          : 'What do you want to make?'
 
   return (
     <div className="dialog-backdrop" onMouseDown={onClose}>
       <div
         className="dialog"
         role="dialog"
-        aria-label="Add node"
+        aria-label="Add step"
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.key === 'Escape' && onClose()}
       >
         <div className="dialog-head">
-          <input
-            ref={input}
-            className="dialog-search"
-            placeholder={
-              kind === 'recipe' ? 'Search recipes by item…' : 'Search sources…'
-            }
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          {canSwitchToSource && (
-            <button
-              className="button"
-              onClick={() => setKind(kind === 'recipe' ? 'source' : 'recipe')}
-            >
-              {kind === 'recipe' ? 'Use a source instead' : 'Show recipes'}
-            </button>
+          <h2 className="dialog-title">{heading}</h2>
+          <button className="button" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        <input
+          ref={input}
+          className="dialog-search"
+          placeholder={
+            request.kind === 'recipe'
+              ? 'Search recipes by item…'
+              : 'Search sources…'
+          }
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && first && onChoose(first)}
+        />
+        <div className="dialog-results">
+          {shown.map(({ title, choices }) => (
+            <section key={title ?? ''}>
+              {title && <h3>{title}</h3>}
+              <ul>
+                {choices.map((choice) => (
+                  <ChoiceRow
+                    key={
+                      choice.kind === 'source'
+                        ? choice.item
+                        : choice.option.recipe.id + choice.option.machine
+                    }
+                    choice={choice}
+                    onChoose={onChoose}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
+          {shown.length === 0 && (
+            <p className="dialog-empty">
+              {query.trim()
+                ? 'Nothing found. Check the spelling, or load the mod it comes from under Addons.'
+                : 'Create has no recipe for this, so it stays an input of your plan.'}
+            </p>
           )}
         </div>
-        <ul className="dialog-results">
-          {kind === 'recipe' &&
-            recipeResults.map((option) => (
-              <li key={option.recipe.id + option.machine}>
-                <button onClick={() => onChoose({ kind: 'recipe', option })}>
-                  <RecipeSummary option={option} />
-                </button>
-              </li>
-            ))}
-          {kind === 'source' &&
-            sourceResults.map((item) => (
-              <li key={item}>
-                <button onClick={() => onChoose({ kind: 'source', item })}>
-                  <ItemIcon item={item} />
-                  <span className="recipe-label">
-                    Source of {catalog.item(item).name}
-                    <small>
-                      {' · '}
-                      <ItemIcon
-                        item={SOURCE_KINDS[sourceKind(item)!].block}
-                        size={16}
-                      />{' '}
-                      {SOURCE_KINDS[sourceKind(item)!].name}
-                    </small>
-                  </span>
-                </button>
-              </li>
-            ))}
-          {(kind === 'recipe' ? recipeResults : sourceResults).length === 0 && (
-            <li className="dialog-empty">Nothing found.</li>
-          )}
-        </ul>
       </div>
     </div>
   )
