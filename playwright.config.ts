@@ -20,6 +20,7 @@ export default defineConfig({
       testMatch: 'screenshots.spec.ts',
       use: { viewport: { width: 1440, height: 860 }, deviceScaleFactor: 2 },
     },
+    { name: 'demo', testMatch: 'demo.spec.ts' },
   ],
   // the production build, served under the GitHub Pages base path
   webServer: {

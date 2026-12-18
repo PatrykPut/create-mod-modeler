@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Create Mod Modeler – Production Planner for Minecraft Create</title>
+    <title>Create Mod Modeler – Production Planner & Stress Calculator</title>
     <meta
       name="description"
       content="Plan Minecraft Create mod factories in your browser: wire recipes into production chains and get item rates, machine counts and stress (SU) for Create 6 on 1.21.1."
@@ -23,7 +23,7 @@
     <meta property="og:site_name" content="Create Mod Modeler" />
     <meta
       property="og:title"
-      content="Create Mod Modeler – Production Planner for Minecraft Create"
+      content="Create Mod Modeler – Production Planner &amp; Stress Calculator for Minecraft Create"
     />
     <meta
       property="og:description"
@@ -37,11 +37,11 @@
       property="og:image"
       content="https://patrykput.github.io/create-mod-modeler/og-image.png"
     />
-    <meta property="og:image:width" content="2880" />
-    <meta property="og:image:height" content="1720" />
+    <meta property="og:image:width" content="2400" />
+    <meta property="og:image:height" content="1260" />
     <meta
       property="og:image:alt"
-      content="An iron production chain from cobblestone to iron ingots in the Create Mod Modeler"
+      content="Create Mod Modeler: an iron production chain from cobblestone to iron ingots with machine counts, rates and stress"
     />
     <meta name="twitter:card" content="summary_large_image" />
 
@@ -62,6 +62,94 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- static, so search engines and visitors without JavaScript can read it; the footer links here -->
+    <section class="about" id="about" aria-labelledby="about-title">
+      <div class="about-inner">
+        <h2 id="about-title">A calculator for your Create factory</h2>
+        <p class="about-lead">
+          Create Mod Modeler is a free production planner for the Minecraft mod
+          Create. Wire recipes into a production chain and see how many items
+          each step makes per minute, how many machines you need, how much
+          stress (SU) they draw and whether your belts and pipes keep up. It
+          runs in your browser, with no account and no download.
+        </p>
+        <ul class="about-features">
+          <li>
+            <strong>Every Create machine</strong>
+            Presses, mixers, crushing wheels, millstones, fans, saws, deployers,
+            mechanical crafters and sequenced assembly, plus vanilla smelting
+            and crafting.
+          </li>
+          <li>
+            <strong>Stress and power</strong>
+            Stress per machine and for the whole plan, against water wheels,
+            windmills or steam engines with the boiler level they need.
+          </li>
+          <li>
+            <strong>Belts, chutes and pipes</strong>
+            The limit of every connection, and how many lanes you need when it
+            is exceeded.
+          </li>
+          <li>
+            <strong>Heat and fuel</strong>
+            Blaze Burners per basin and the fuel they burn, as an input you can
+            wire.
+          </li>
+        </ul>
+
+        <h2>Questions</h2>
+        <div class="about-faq">
+          <h3>How is stress (SU) calculated?</h3>
+          <p>
+            Every kinetic block has a stress impact per RPM, and it draws impact
+            × RPM. A Mechanical Press has an impact of 8, so at 256 RPM it uses
+            2,048 SU. The modeler adds this up for every machine in the plan and
+            checks it against your water wheels, windmills and steam engines.
+          </p>
+          <h3>How many machines do I need for a target rate?</h3>
+          <p>
+            Select the last step of your chain and set the rate you want. The
+            modeler solves the whole plan at once and tells every step how many
+            machines it needs, including byproducts, chance outputs as averages
+            and loops.
+          </p>
+          <h3>Does RPM change how fast machines work?</h3>
+          <p>
+            For most machines it does: at 256 RPM a Mechanical Press presses an
+            item every 10 ticks, 120 per minute, and slower at lower speeds.
+            Stress grows with RPM too. Encased Fans are the exception, their
+            processing time does not depend on speed. Set the RPM for the whole
+            plan under Settings, or for a single step.
+          </p>
+          <h3>How accurate are the numbers?</h3>
+          <p>
+            Every formula is ported from Create's source code. Where the modeler
+            has to assume something, like an optimised cobblestone generator or
+            belt hand-off delays, the ⓘ next to the number says so.
+          </p>
+          <h3>Which Create version is supported? What about addons?</h3>
+          <p>
+            Create 6.0.10 on Minecraft 1.21.1 (NeoForge). Recipes from Create
+            addons and datapacks can be added by dropping their .jar or .zip
+            file into the Addons dialog.
+          </p>
+          <h3>Can I save and share my plans?</h3>
+          <p>
+            Plans are saved in your browser. Copy share link puts the whole plan
+            into a link; you can also export it as a file and the summary as
+            CSV.
+          </p>
+        </div>
+
+        <p class="about-start"><a href="#">Start planning</a></p>
+        <p class="about-legal">
+          Not affiliated with Mojang, Microsoft or the Create team.
+          <a href="https://github.com/PatrykPut/create-mod-modeler"
+            >Source code on GitHub</a
+          >
+        </p>
+      </div>
+    </section>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

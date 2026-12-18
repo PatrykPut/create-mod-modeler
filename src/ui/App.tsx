@@ -106,7 +106,8 @@ export function App() {
         </div>
         <footer className="app-footer">
           For Create {meta.create} on Minecraft {meta.minecraft}. Not affiliated
-          with Mojang, Microsoft or the Create team. Textures © their owners.
+          with Mojang, Microsoft or the Create team. Textures © their owners.{' '}
+          <a href="#about">About & FAQ</a>
         </footer>
         {packsOpen && <PackDialog onClose={() => setPacksOpen(false)} />}
         <TooltipLayer />

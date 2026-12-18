@@ -25,6 +25,14 @@ test('starts with an empty plan', async ({ page }) => {
   await expect(page.locator('.summary')).toHaveCount(0)
 })
 
+test('links from the footer to the about text and FAQ', async ({ page }) => {
+  await page.goto('./')
+  await page.getByRole('link', { name: 'About & FAQ' }).click()
+  await expect(
+    page.getByRole('heading', { name: 'How is stress (SU) calculated?' }),
+  ).toBeInViewport()
+})
+
 test('adds a recipe through the search', async ({ page }) => {
   await page.goto('./')
   await page.getByRole('button', { name: 'Add recipe' }).click()

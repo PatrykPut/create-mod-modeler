@@ -13,6 +13,7 @@
     "test:watch": "vitest",
     "e2e": "playwright test --project=smoke",
     "screenshots": "playwright test --project=screenshots",
+    "demo": "playwright test --project=demo",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "data": "node scripts/data/build.ts"

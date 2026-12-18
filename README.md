@@ -6,7 +6,7 @@ A node-based production planner for the Minecraft mod [Create](https://github.co
 
 Targets Create 6.0.10 on Minecraft 1.21.1 (NeoForge). See [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md) for the roadmap and [docs/DESIGN.md](docs/DESIGN.md) for the design and mechanics reference.
 
-![An iron chain from cobblestone to iron ingots, with the summary panel](docs/screenshots/overview.png)
+![Searching for gravel, adding the cobblestone generator before it and raising the rate to 240 per minute](docs/screenshots/demo.gif)
 
 ## Features
 
@@ -18,6 +18,8 @@ Targets Create 6.0.10 on Minecraft 1.21.1 (NeoForge). See [docs/IMPLEMENTATION.m
 - **Transport** per edge: belt, chute or pipe with its limit and the lanes needed when it is exceeded
 - **Power**: water wheels, windmills, hand cranks, creative motors and steam engines (with boiler level and pumps) against the plan's stress
 - **Plans**: several named plans saved in the browser, JSON export/import, share links with the plan in the URL, summary as CSV
+
+![An iron chain from cobblestone to iron ingots, with the summary panel](docs/screenshots/overview.png)
 
 ![The empty canvas with a search and three example plans](docs/screenshots/start.png)
 
@@ -32,7 +34,8 @@ npm install
 npm run dev        # dev server
 npm test           # unit tests (Vitest)
 npm run e2e        # Playwright smoke test against the production build
-npm run screenshots # regenerate the README screenshots
+npm run screenshots # regenerate the README screenshots and the link preview image
+npm run demo       # record docs/screenshots/demo.gif (needs ffmpeg)
 npm run lint       # oxlint
 npm run typecheck  # tsc
 npm run build      # production build into dist/
